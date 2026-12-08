@@ -80,7 +80,7 @@ def test_certifications_crud():
             print("   [OK] Add Certification modal opened")
 
             # Try to save without filling required fields
-            save_modal(page)
+            save_modal(page, valid=False)
 
             # Modal should remain open due to validation
             assert modal.is_visible(), "Modal should remain open on validation error"
@@ -126,7 +126,6 @@ def test_certifications_crud():
             # STEP 4: Verify entry appears in table
             # ========================================
             print("\n4. Verifying certification appears in table...")
-            page.wait_for_timeout(500)
 
             # Search and verify the new certification
             cert_row = search_and_verify(page, test_name, "certification")
@@ -179,7 +178,6 @@ def test_certifications_crud():
             # STEP 6: Verify updated data in table
             # ========================================
             print("\n6. Verifying updated data in table...")
-            page.wait_for_timeout(500)
 
             clear_search(page)
             updated_row = search_and_verify(page, updated_name, "updated certification")
@@ -216,7 +214,6 @@ def test_certifications_crud():
             print("\n8. Testing data persistence - reloading page...")
             page.reload()
             wait_for_page_load(page)
-            page.wait_for_timeout(500)
 
             # Verify data still exists
             search_and_verify(page, updated_name, "certification")
@@ -236,7 +233,7 @@ def test_certifications_crud():
             fill_date_input(page, label="Expiry Date", date_value=invalid_expiry_date)
 
             # Try to save
-            save_modal(page)
+            save_modal(page, valid=False)
 
             # Modal should remain open due to validation
             assert modal.is_visible(), "Modal should remain open on date validation error"
@@ -263,7 +260,6 @@ def test_certifications_crud():
             # STEP 11: Verify deletion
             # ========================================
             print("\n11. Verifying certification deletion...")
-            page.wait_for_timeout(500)
             clear_search(page)
             search_table(page, updated_name)
 

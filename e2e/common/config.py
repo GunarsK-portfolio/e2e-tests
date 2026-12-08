@@ -11,6 +11,13 @@ from typing import Any, Dict, Optional
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent.parent
 
+# Bounded waits (ms) for helpers that swallow their timeout
+SPINNER_WAIT_MS = 10000
+ELEMENT_WAIT_MS = 5000
+# Interval between checks of a polled page predicate, and how long it may poll
+POLL_MS = 100
+POLL_TIMEOUT_MS = 5000
+
 
 class TestConfig:
     """Manages test configuration from .env file and environment variables"""

@@ -10,17 +10,15 @@ from playwright.sync_api import expect, sync_playwright
 
 from e2e.auth.auth_manager import AuthManager
 from e2e.common.config import get_config
-from e2e.common.helpers import click_dashboard_card_button, find_dashboard_card, take_screenshot
+from e2e.common.helpers import (
+    click_dashboard_card_button,
+    find_dashboard_card,
+    navigate_to_page,
+    take_screenshot,
+)
 
 config = get_config()
 BASE_URL = config["admin_web_url"]
-
-
-def navigate_to_dashboard(page):
-    """Navigate to dashboard (local helper for this test)"""
-    page.goto(f"{BASE_URL}/dashboard")
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(500)
 
 
 def test_dashboard_navigation():
@@ -41,7 +39,7 @@ def test_dashboard_navigation():
             # STEP 1: Navigate to Dashboard
             # ========================================
             print("1. Navigating to Dashboard...")
-            navigate_to_dashboard(page)
+            navigate_to_page(page, BASE_URL, "dashboard")
             take_screenshot(page, "dashboard_01_page", "Dashboard page loaded")
             print("   [OK] Dashboard page loaded")
 
@@ -84,7 +82,7 @@ def test_dashboard_navigation():
                 print(f"\n{step_num}. Testing navigation to {nav_test['name']}...")
 
                 # Return to dashboard first
-                navigate_to_dashboard(page)
+                navigate_to_page(page, BASE_URL, "dashboard")
 
                 # Verify card exists
                 card = find_dashboard_card(page, nav_test["name"])
@@ -108,7 +106,7 @@ def test_dashboard_navigation():
             # STEP 9: Return to Dashboard and verify
             # ========================================
             print(f"\n{step_num}. Returning to Dashboard...")
-            navigate_to_dashboard(page)
+            navigate_to_page(page, BASE_URL, "dashboard")
 
             # Verify we're on dashboard
             expect(page).to_have_url(f"{BASE_URL}/dashboard")
@@ -120,8 +118,6 @@ def test_dashboard_navigation():
             # ========================================
             print(f"\n{step_num + 1}. Testing root URL redirect to Dashboard...")
             page.goto(f"{BASE_URL}/")
-            page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(500)
 
             # Root should redirect to dashboard
             expect(page).to_have_url(f"{BASE_URL}/dashboard")

@@ -17,6 +17,11 @@ USERNAME = config["admin_username"]
 PASSWORD = config["admin_password"]
 
 
+def is_login_response(response):
+    """Whether the response answers a login attempt"""
+    return response.request.method == "POST" and response.url.endswith("/login")
+
+
 def test_auth_flow():
     """Test complete authentication flow including login, logout, and token handling"""
     with sync_playwright() as p:
@@ -33,7 +38,6 @@ def test_auth_flow():
             print("1. Testing initial state - unauthorized access...")
             page.goto(f"{BASE_URL}/dashboard")
             page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(1000)
 
             # Should be redirected to login
             expect(page).to_have_url(f"{BASE_URL}/login")
@@ -47,9 +51,11 @@ def test_auth_flow():
             login_btn = page.locator(
                 'button[type="submit"], button:has-text("Login"), button:has-text("Sign in")'
             ).first
+            login_error = page.get_by_text("Invalid username or password")
             if login_btn.count() > 0:
-                login_btn.click()
-                page.wait_for_timeout(500)
+                with page.expect_response(is_login_response):
+                    login_btn.click()
+                expect(login_error).to_be_visible()
 
                 # Should still be on login page (validation prevents submission)
                 expect(page).to_have_url(f"{BASE_URL}/login")
@@ -69,10 +75,10 @@ def test_auth_flow():
             if username_input.count() > 0 and password_input.count() > 0:
                 username_input.fill("invalid_user")
                 password_input.fill("wrong_password")
-                page.wait_for_timeout(200)
 
-                login_btn.click()
-                page.wait_for_timeout(1500)
+                with page.expect_response(is_login_response):
+                    login_btn.click()
+                expect(login_error).to_be_visible()
 
                 # Should still be on login page with error
                 expect(page).to_have_url(f"{BASE_URL}/login")
@@ -91,21 +97,15 @@ def test_auth_flow():
 
             username_input.fill(USERNAME)
             password_input.fill(PASSWORD)
-            page.wait_for_timeout(200)
 
             take_screenshot(page, "auth_04_credentials_filled", "Credentials filled")
 
             login_btn.click()
-            page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(1500)
 
             # Should be redirected to dashboard after successful login
-            if "dashboard" in page.url:
-                print(f"   [OK] Login successful, redirected to: {page.url}")
-                take_screenshot(page, "auth_04_dashboard_loaded", "Dashboard loaded after login")
-            else:
-                print(f"   [FAIL] Login failed, current URL: {page.url}")
-                return False
+            expect(page).to_have_url(f"{BASE_URL}/dashboard")
+            print(f"   [OK] Login successful, redirected to: {page.url}")
+            take_screenshot(page, "auth_04_dashboard_loaded", "Dashboard loaded after login")
 
             # ========================================
             # STEP 5: Verify authenticated access to protected pages
@@ -122,7 +122,6 @@ def test_auth_flow():
             for path in protected_pages:
                 page.goto(f"{BASE_URL}{path}")
                 page.wait_for_load_state("networkidle")
-                page.wait_for_timeout(500)
 
                 # Should be able to access the page (not redirected to login)
                 if "login" not in page.url:
@@ -141,7 +140,6 @@ def test_auth_flow():
             print("\n6. Testing session persistence - reloading page...")
             page.reload()
             page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(1000)
 
             # Should still be on dashboard (session persisted)
             if "dashboard" in page.url:
@@ -157,7 +155,6 @@ def test_auth_flow():
             new_page = context.new_page()
             new_page.goto(f"{BASE_URL}/dashboard")
             new_page.wait_for_load_state("networkidle")
-            new_page.wait_for_timeout(1000)
 
             # Should be able to access dashboard in new tab (same context)
             if "dashboard" in new_page.url:
@@ -188,8 +185,6 @@ def test_auth_flow():
                 take_screenshot(page, "auth_08_before_logout", "Before logout")
 
                 logout_btn.click()
-                page.wait_for_load_state("networkidle")
-                page.wait_for_timeout(1500)
 
                 # Should be redirected to login page after logout
                 expect(page).to_have_url(f"{BASE_URL}/login")
@@ -201,15 +196,12 @@ def test_auth_flow():
                 # Try to navigate to dashboard to test if still authenticated
                 page.goto(f"{BASE_URL}/dashboard")
                 page.wait_for_load_state("networkidle")
-                page.wait_for_timeout(1000)
 
             # ========================================
             # STEP 9: Verify logout - attempt to access protected page
             # ========================================
             print("\n9. Verifying logout - attempting to access protected page...")
             page.goto(f"{BASE_URL}/dashboard")
-            page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(1000)
 
             # Should be redirected to login (session cleared)
             expect(page).to_have_url(f"{BASE_URL}/login")
@@ -224,7 +216,6 @@ def test_auth_flow():
             for path in test_pages:
                 page.goto(f"{BASE_URL}{path}")
                 page.wait_for_load_state("networkidle")
-                page.wait_for_timeout(500)
 
                 # Should be redirected to login
                 if "login" in page.url:
@@ -247,22 +238,16 @@ def test_auth_flow():
 
             username_input.fill(USERNAME)
             password_input.fill(PASSWORD)
-            page.wait_for_timeout(200)
 
             login_btn = page.locator(
                 'button[type="submit"], button:has-text("Login"), button:has-text("Sign in")'
             ).first
             login_btn.click()
-            page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(1500)
 
             # Should be redirected to dashboard
-            if "dashboard" in page.url:
-                print("   [OK] Re-login successful")
-                take_screenshot(page, "auth_11_relogin_success", "Re-login successful")
-            else:
-                print("   [FAIL] Re-login failed")
-                return False
+            expect(page).to_have_url(f"{BASE_URL}/dashboard")
+            print("   [OK] Re-login successful")
+            take_screenshot(page, "auth_11_relogin_success", "Re-login successful")
 
             # ========================================
             # TEST SUMMARY

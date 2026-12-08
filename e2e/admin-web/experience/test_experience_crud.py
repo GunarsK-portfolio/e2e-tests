@@ -4,6 +4,7 @@ E2E test for Work Experience CRUD operations
 Tests: Full CRUD with validation, current position toggle, date handling, search, persistence
 """
 
+import re
 import sys
 import time
 
@@ -17,6 +18,7 @@ from e2e.common.helpers import (
     delete_row,
     expand_collapse_section,
     fill_text_input,
+    form_item,
     fill_textarea,
     navigate_to_page,
     open_add_modal,
@@ -47,10 +49,8 @@ def fill_month_date(page, label: str, value: str):
         label: Form item label (e.g., "Start Date", "End Date")
         value: Month value in format "YYYY-MM" (e.g., "2024-01")
     """
-    form_item = page.locator(f'.n-form-item:has(.n-form-item-label:has-text("{label}"))').first
-    date_input = form_item.locator('input[placeholder="Select Month"]').first
+    date_input = form_item(page, label).locator('input[placeholder="Select Month"]').first
     date_input.fill(value)
-    page.wait_for_timeout(200)
 
 
 def toggle_current_position(page, enabled: bool = True):
@@ -73,7 +73,11 @@ def toggle_current_position(page, enabled: bool = True):
     # Click if we need to change state
     if is_checked != enabled:
         checkbox.click()
-        page.wait_for_timeout(300)
+        checked_class = re.compile(r"\bn-checkbox--checked\b")
+        if enabled:
+            expect(checkbox).to_have_class(checked_class)
+        else:
+            expect(checkbox).not_to_have_class(checked_class)
         print(f"   [OK] Toggled 'Currently working here' to: {enabled}")
 
 
@@ -140,7 +144,7 @@ def test_experience_crud():
             expand_collapse_section(page, "Basic Information")
 
             # Try to save without filling required fields
-            save_modal(page)
+            save_modal(page, valid=False)
 
             # Modal should remain open due to validation
             assert modal.is_visible(), "Modal should remain open on validation error"
@@ -183,7 +187,6 @@ def test_experience_crud():
             # STEP 4: Verify experience appears in table
             # ========================================
             print("\n4. Verifying experience appears in table...")
-            page.wait_for_timeout(500)
 
             # Search and verify the new experience
             exp_row = search_and_verify(page, test_company, "work experience")
@@ -234,7 +237,6 @@ def test_experience_crud():
             # STEP 6: Verify updated experience in table
             # ========================================
             print("\n6. Verifying updated experience in table...")
-            page.wait_for_timeout(500)
 
             clear_search(page)
             updated_exp_row = search_and_verify(page, updated_company, "updated work experience")
@@ -265,12 +267,12 @@ def test_experience_crud():
             toggle_current_position(page, enabled=True)
 
             # End date input should be disabled
-            page.wait_for_timeout(300)
+            end_date_input = form_item(page, "End Date").locator("input").first
+            expect(end_date_input).to_be_disabled()
             take_screenshot(page, "experience_07_current_toggle", "Current position toggled")
 
             # Save changes
             save_modal(page)
-            page.wait_for_timeout(500)
 
             # Verify status changed to "Current"
             clear_search(page)
@@ -305,7 +307,6 @@ def test_experience_crud():
             print("\n10. Testing data persistence - reloading page...")
             page.reload()
             wait_for_page_load(page)
-            page.wait_for_timeout(500)
 
             # Search and verify persistence
             search_and_verify(page, updated_company, "work experience")
@@ -326,7 +327,6 @@ def test_experience_crud():
             # STEP 12: Verify experience deletion
             # ========================================
             print("\n12. Verifying experience deletion...")
-            page.wait_for_timeout(500)
             clear_search(page)
             search_table(page, updated_company)
 
@@ -341,7 +341,6 @@ def test_experience_crud():
             print("\n13. Verifying deletion persists after reload...")
             page.reload()
             wait_for_page_load(page)
-            page.wait_for_timeout(500)
 
             search_table(page, updated_company)
             verify_row_not_exists(page, updated_company, "work experience")

@@ -12,6 +12,7 @@ from playwright.sync_api import expect, sync_playwright
 from e2e.auth.auth_manager import AuthManager
 from e2e.common.config import get_config
 from e2e.common.helpers import (
+    SELECT_MENU,
     clear_search,
     close_modal,
     delete_row,
@@ -19,6 +20,7 @@ from e2e.common.helpers import (
     fill_date_input,
     fill_text_input,
     fill_textarea,
+    form_item,
     navigate_to_page,
     open_add_modal,
     open_edit_modal,
@@ -47,25 +49,22 @@ def select_category(page, category_name: str):
         page: Playwright page object
         category_name: Name of category to select (e.g., "Web Application", "Mobile Application")
     """
-    # Find category form item
-    form_item = page.locator('.n-form-item:has(.n-form-item-label:has-text("Category"))').first
-
     # Click the select to open dropdown
-    select = form_item.locator(".n-select").first
+    select = form_item(page, "Category").locator(".n-select").first
     select.click()
-    page.wait_for_timeout(300)
+    menu = page.locator(SELECT_MENU)
+    expect(menu).to_be_visible()
 
     # Click the option
     option = page.locator(f'div[role="option"]:has-text("{category_name}")').first
     if option.count() > 0:
         option.click()
-        page.wait_for_timeout(300)
         print(f"   [OK] Category '{category_name}' selected")
     else:
         # Close dropdown if option not found
         page.keyboard.press("Escape")
-        page.wait_for_timeout(200)
         print(f"   [WARN] Category '{category_name}' not found in dropdown")
+    expect(menu).to_have_count(0)
 
 
 def toggle_ongoing_project(page, enabled: bool = True):
@@ -76,8 +75,7 @@ def toggle_ongoing_project(page, enabled: bool = True):
         enabled: True to enable (ongoing project), False to disable
     """
     # Find the switch by its label
-    form_item = page.locator('.n-form-item:has(.n-form-item-label:has-text("Ongoing"))').first
-    switch = form_item.locator(".n-switch").first
+    switch = form_item(page, "Ongoing").locator(".n-switch").first
 
     # Check current state
     is_checked = "n-switch--active" in switch.get_attribute("class")
@@ -85,7 +83,7 @@ def toggle_ongoing_project(page, enabled: bool = True):
     # Click if we need to change state
     if is_checked != enabled:
         switch.click()
-        page.wait_for_timeout(300)
+        expect(switch).to_have_attribute("aria-checked", str(enabled).lower())
         print(f"   [OK] Toggled 'Ongoing' to: {enabled}")
 
 
@@ -142,7 +140,7 @@ def test_portfolio_projects_crud():
             expand_collapse_section(page, "Basic Information")
 
             # Try to save without filling required fields
-            save_modal(page)
+            save_modal(page, valid=False)
 
             # Modal should remain open due to validation
             assert modal.is_visible(), "Modal should remain open on validation error"
@@ -193,7 +191,6 @@ def test_portfolio_projects_crud():
             # STEP 4: Verify project appears in table
             # ========================================
             print("\n4. Verifying portfolio project appears in table...")
-            page.wait_for_timeout(500)
 
             # Search and verify the new project
             project_row = search_and_verify(page, test_title, "portfolio project")
@@ -242,7 +239,6 @@ def test_portfolio_projects_crud():
             # STEP 6: Verify updated project in table
             # ========================================
             print("\n6. Verifying updated portfolio project in table...")
-            page.wait_for_timeout(500)
 
             clear_search(page)
             updated_project_row = search_and_verify(
@@ -273,12 +269,12 @@ def test_portfolio_projects_crud():
             toggle_ongoing_project(page, enabled=True)
 
             # End date input should be disabled
-            page.wait_for_timeout(300)
+            end_date_input = form_item(page, "End Date").locator("input").first
+            expect(end_date_input).to_be_disabled()
             take_screenshot(page, "portfolio_07_ongoing_toggle", "Ongoing project toggled")
 
             # Save changes
             save_modal(page)
-            page.wait_for_timeout(500)
 
             clear_search(page)
             take_screenshot(page, "portfolio_08_ongoing_saved", "Ongoing project saved")
@@ -308,7 +304,6 @@ def test_portfolio_projects_crud():
             print("\n10. Testing data persistence - reloading page...")
             page.reload()
             wait_for_page_load(page)
-            page.wait_for_timeout(500)
 
             # Search and verify persistence
             search_and_verify(page, updated_title, "portfolio project")
@@ -331,7 +326,6 @@ def test_portfolio_projects_crud():
             # STEP 12: Verify project deletion
             # ========================================
             print("\n12. Verifying portfolio project deletion...")
-            page.wait_for_timeout(500)
             clear_search(page)
             search_table(page, updated_title)
 
@@ -346,7 +340,6 @@ def test_portfolio_projects_crud():
             print("\n13. Verifying deletion persists after reload...")
             page.reload()
             wait_for_page_load(page)
-            page.wait_for_timeout(500)
 
             search_table(page, updated_title)
             verify_row_not_exists(page, updated_title, "portfolio project")

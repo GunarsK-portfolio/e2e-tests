@@ -12,10 +12,13 @@ from playwright.sync_api import expect, sync_playwright
 from e2e.auth.auth_manager import AuthManager
 from e2e.common.config import get_config
 from e2e.common.helpers import (
+    MODAL,
     clear_search,
+    click_tab,
     close_modal,
     delete_row,
     fill_text_input,
+    form_item,
     navigate_to_tab,
     open_add_modal,
     open_edit_modal,
@@ -32,28 +35,26 @@ config = get_config()
 BASE_URL = config["admin_web_url"]
 
 
-def toggle_switch(page, label: str, wait_ms: int = 200):
+def toggle_switch(page, label: str):
     """Toggle a switch component by form label
 
     Args:
         page: Playwright page object
         label: Form label text to identify the switch
-        wait_ms: Wait time in milliseconds
     """
-    form_item = page.locator(f'.n-form-item:has(.n-form-item-label:has-text("{label}"))').first
-    switch = form_item.locator(".n-switch").first
+    switch = form_item(page, label).locator(".n-switch").first
     expect(switch).to_be_visible()
+    was_checked = switch.get_attribute("aria-checked")
     switch.click()
-    page.wait_for_timeout(wait_ms)
+    expect(switch).not_to_have_attribute("aria-checked", was_checked or "")
 
 
-def click_view_button(page, row, wait_ms: int = 500):
+def click_view_button(page, row):
     """Click the view button for a specific row
 
     Args:
         page: Playwright page object
         row: Row locator (already selected)
-        wait_ms: Wait time in milliseconds
 
     Returns:
         Modal locator
@@ -61,18 +62,17 @@ def click_view_button(page, row, wait_ms: int = 500):
     view_btn = row.locator('button.n-button--small-type[aria-label*="View" i]').first
     expect(view_btn).to_be_visible()
     view_btn.click()
-    page.wait_for_timeout(wait_ms)
 
-    modal = page.locator('.n-modal[role="dialog"]')
+    modal = page.locator(MODAL)
     expect(modal).to_be_visible()
     return modal
 
 
-def close_view_modal(page, wait_ms: int = 300):
+def close_view_modal(page):
     """Close the view modal by clicking Close button"""
     close_btn = page.locator('.n-modal button:has-text("Close")').first
     close_btn.click()
-    page.wait_for_timeout(wait_ms)
+    expect(page.locator(MODAL)).to_have_count(0)
 
 
 def test_messaging_crud():
@@ -120,7 +120,7 @@ def test_messaging_crud():
             print("   [OK] Add Recipient modal opened")
 
             # Try to save without filling required fields
-            save_modal(page, wait_ms=500)
+            save_modal(page, valid=False)
 
             # Modal should remain open due to validation
             assert modal.is_visible(), "Modal should remain open on validation error"
@@ -141,7 +141,7 @@ def test_messaging_crud():
             fill_text_input(page, label="Email", value="invalid-email")
 
             # Try to save
-            save_modal(page, wait_ms=500)
+            save_modal(page, valid=False)
 
             # Modal should remain open due to validation
             assert modal.is_visible(), "Modal should remain open on email validation error"
@@ -176,7 +176,6 @@ def test_messaging_crud():
             # STEP 5: Verify entry appears in table
             # ========================================
             print("\n5. Verifying recipient appears in table...")
-            page.wait_for_timeout(500)
 
             # Search and verify the new recipient
             recipient_row = search_and_verify(page, test_email, "recipient")
@@ -199,10 +198,7 @@ def test_messaging_crud():
             print("   [OK] Edit modal opened")
 
             # Verify existing data loaded - use form label to find the input
-            email_form_item = page.locator(
-                '.n-form-item:has(.n-form-item-label:has-text("Email"))'
-            ).first
-            email_input = email_form_item.locator("input").first
+            email_input = form_item(page, "Email").locator("input").first
             expect(email_input).to_have_value(test_email)
             print("   [OK] Existing data loaded")
 
@@ -225,7 +221,6 @@ def test_messaging_crud():
             # STEP 7: Verify updated data in table
             # ========================================
             print("\n7. Verifying updated data in table...")
-            page.wait_for_timeout(500)
 
             clear_search(page)
             updated_row = search_and_verify(page, updated_email, "updated recipient")
@@ -262,7 +257,6 @@ def test_messaging_crud():
             print("\n9. Testing data persistence - reloading page...")
             page.reload()
             wait_for_page_load(page)
-            page.wait_for_timeout(500)
 
             # Navigate back to Recipients tab
             navigate_to_tab(page, BASE_URL, "messaging", "Recipients")
@@ -285,9 +279,7 @@ def test_messaging_crud():
             # STEP 10: Navigate to Messages tab
             # ========================================
             print("\n10. Navigating to Messages tab...")
-            messages_tab = page.locator('.n-tabs-tab:has-text("Messages")').first
-            messages_tab.click()
-            page.wait_for_timeout(500)
+            click_tab(page, "Messages")
             take_screenshot(page, "messaging_10_messages_tab", "Messages tab loaded")
             print("   [OK] Messages tab loaded")
 
@@ -341,10 +333,10 @@ def test_messaging_crud():
                 search_text = first_row.locator("td").first.inner_text()[:10]
 
                 search_table(page, search_text)
-                page.wait_for_timeout(500)
 
                 # Verify search filters results
                 filtered_rows = page.locator(".n-data-table tbody tr")
+                expect(filtered_rows.first).to_be_visible()
                 assert filtered_rows.count() > 0, "Search should return results"
                 print(f"   [OK] Search found {filtered_rows.count()} message(s)")
 
@@ -364,9 +356,7 @@ def test_messaging_crud():
             # STEP 13: Navigate back to Recipients tab
             # ========================================
             print("\n13. Navigating back to Recipients tab...")
-            recipients_tab = page.locator('.n-tabs-tab:has-text("Recipients")').first
-            recipients_tab.click()
-            page.wait_for_timeout(500)
+            click_tab(page, "Recipients")
             print("   [OK] Recipients tab loaded")
 
             # ========================================
@@ -381,7 +371,6 @@ def test_messaging_crud():
             # STEP 15: Verify deletion
             # ========================================
             print("\n15. Verifying recipient deletion...")
-            page.wait_for_timeout(500)
             clear_search(page)
             search_table(page, updated_email)
 

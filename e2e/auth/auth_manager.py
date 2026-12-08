@@ -10,6 +10,8 @@ Supports multiple authentication strategies:
 import sys
 from pathlib import Path
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
 from e2e.common.config import get_config
 
 # Saved browser session, reused across tests
@@ -95,16 +97,15 @@ class AuthManager:
         ).first
         if login_btn.count() > 0:
             login_btn.click()
-            page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(1000)  # Wait for redirect
 
-            # Check success
-            if "dashboard" in page.url or "login" not in page.url:
-                print("   [OK] Login successful")
-                return True
-            else:
+            # Success redirects away from the login page
+            try:
+                page.wait_for_url(lambda url: "/login" not in url)
+            except PlaywrightTimeoutError:
                 print("   [FAIL] Login failed - still on login page")
                 return False
+            print("   [OK] Login successful")
+            return True
         else:
             print("   [FAIL] Login button not found")
             return False

@@ -90,7 +90,7 @@ def test_projects_crud():
             print("   [OK] Add Project modal opened")
 
             # Try to save without filling required fields
-            save_modal(page)
+            save_modal(page, valid=False)
 
             # Modal should remain open due to validation
             assert modal.is_visible(), "Modal should remain open on validation error"
@@ -139,7 +139,6 @@ def test_projects_crud():
             # STEP 4: Verify entry appears in table
             # ========================================
             print("\n4. Verifying project appears in table...")
-            page.wait_for_timeout(500)
 
             # Search and verify the new project
             search_and_verify(page, test_project_title, "project")
@@ -218,7 +217,6 @@ def test_projects_crud():
             print("\n7. Testing data persistence - reloading page...")
             page.reload()
             wait_for_page_load(page)
-            page.wait_for_timeout(500)
 
             # Navigate back to Projects tab
             navigate_to_tab(page, BASE_URL, "miniatures", "Projects")
@@ -243,7 +241,6 @@ def test_projects_crud():
             # STEP 9: Verify deletion
             # ========================================
             print("\n9. Verifying project deletion...")
-            page.wait_for_timeout(500)
             clear_search(page)
             search_table(page, updated_project_title)
 

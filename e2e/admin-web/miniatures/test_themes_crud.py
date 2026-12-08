@@ -13,6 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 from e2e.auth.auth_manager import AuthManager
 from e2e.common.config import get_config
 from e2e.common.helpers import (
+    choose_file,
     clear_search,
     close_modal,
     confirm_image_crop,
@@ -28,7 +29,6 @@ from e2e.common.helpers import (
     search_and_verify,
     search_table,
     take_screenshot,
-    upload_file,
     verify_file_uploaded,
     verify_row_not_exists,
     wait_for_page_load,
@@ -79,7 +79,7 @@ def test_themes_crud():
             print("   [OK] Add Theme modal opened")
 
             # Try to save without filling required fields
-            save_modal(page)
+            save_modal(page, valid=False)
 
             # Modal should remain open due to validation
             assert modal.is_visible(), "Modal should remain open on validation error"
@@ -101,7 +101,7 @@ def test_themes_crud():
             fill_textarea(page, label="Description", value=test_theme_desc)
 
             # Upload cover image (triggers cropper modal)
-            upload_file(page, modal, test_image_path)
+            choose_file(page, modal, test_image_path)
             confirm_image_crop(page, "Crop Cover Image", "Upload Cover Image")
             assert verify_file_uploaded(modal), "Cover image should be uploaded"
             print("   [OK] Cover image uploaded")
@@ -122,7 +122,6 @@ def test_themes_crud():
             # STEP 4: Verify entry appears in table
             # ========================================
             print("\n4. Verifying theme appears in table...")
-            page.wait_for_timeout(500)
 
             # Search and verify the new theme
             search_and_verify(page, test_theme_name, "theme")
@@ -152,12 +151,12 @@ def test_themes_crud():
             fill_textarea(page, label="Description", value=updated_theme_desc)
 
             # Test image removal
-            assert remove_uploaded_file(page, modal, "Remove Image"), "Should remove cover image"
+            assert remove_uploaded_file(modal, "Remove Image"), "Should remove cover image"
             assert not verify_file_uploaded(modal), "Cover image should be removed"
             print("   [OK] Cover image removed")
 
             # Re-upload the image (triggers cropper modal)
-            upload_file(page, modal, test_image_path)
+            choose_file(page, modal, test_image_path)
             confirm_image_crop(page, "Crop Cover Image", "Upload Cover Image")
             assert verify_file_uploaded(modal), "Cover image should be re-uploaded"
             print("   [OK] Cover image re-uploaded")
@@ -194,7 +193,6 @@ def test_themes_crud():
             print("\n7. Testing data persistence - reloading page...")
             page.reload()
             wait_for_page_load(page)
-            page.wait_for_timeout(500)
 
             # Navigate back to Themes tab
             navigate_to_tab(page, BASE_URL, "miniatures", "Themes")
@@ -219,7 +217,6 @@ def test_themes_crud():
             # STEP 9: Verify deletion
             # ========================================
             print("\n9. Verifying theme deletion...")
-            page.wait_for_timeout(500)
             clear_search(page)
             search_table(page, updated_theme_name)
 
