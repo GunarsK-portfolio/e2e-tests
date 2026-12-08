@@ -272,7 +272,6 @@ def test_rbac_demo_user():
             print("  [PASS] Miniatures - No Add buttons on all tabs")
             print("  [PASS] Profile - Fields disabled, no file upload, no Save button")
             print("  [PASS] Direct URL to Messaging blocked")
-            print("\nScreenshots saved to /tmp/test_rbac_demo_*.png")
 
             return True
 

@@ -292,7 +292,6 @@ def test_certifications_crud():
             print("  [PASS] Date validation (expiry after issue)")
             print("  [PASS] Delete certification")
             print("  [PASS] Verify deletion")
-            print("\nScreenshots saved to /tmp/test_certifications_*.png")
 
             return True
 

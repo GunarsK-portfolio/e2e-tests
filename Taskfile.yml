@@ -2,135 +2,118 @@ version: '3'
 
 tasks:
   # Top-level test execution tasks
-  test:admin:
-    desc: Run admin-web E2E tests
+  test:
+    desc: Run the full E2E suite
     cmds:
-      - python run_admin_tests.py --no-confirm
+      - python run_tests.py --no-confirm
 
-  test:public:
-    desc: Run public-web E2E tests
+  test:headless:
+    desc: Run the full E2E suite in headless mode
     cmds:
-      - python run_public_tests.py --no-confirm
+      - TEST_HEADLESS=true python run_tests.py --no-confirm
 
-  # Headless variants
-  test:admin:headless:
-    desc: Run admin-web tests in headless mode
+  test:interactive:
+    desc: Run the full E2E suite with confirmation prompt
     cmds:
-      - TEST_HEADLESS=true python run_admin_tests.py --no-confirm
-
-  test:public:headless:
-    desc: Run public-web tests in headless mode
-    cmds:
-      - TEST_HEADLESS=true python run_public_tests.py --no-confirm
-
-  # Interactive variants
-  test:admin:interactive:
-    desc: Run admin-web tests with confirmation prompt
-    cmds:
-      - python run_admin_tests.py
-
-  test:public:interactive:
-    desc: Run public-web tests with confirmation prompt
-    cmds:
-      - python run_public_tests.py
+      - python run_tests.py
 
   # Individual admin-web tests
   test:admin:auth:
     desc: Run authentication flow test
     cmds:
-      - python e2e/admin-web/auth-flow/test_auth_flow.py
+      - PYTHONPATH=. python e2e/admin-web/auth-flow/test_auth_flow.py
 
   test:admin:dashboard:
     desc: Run dashboard navigation test
     cmds:
-      - python e2e/admin-web/dashboard/test_dashboard_navigation.py
+      - PYTHONPATH=. python e2e/admin-web/dashboard/test_dashboard_navigation.py
 
   test:admin:profile:
     desc: Run profile management tests
     cmds:
-      - python e2e/admin-web/profile/test_profile.py
+      - PYTHONPATH=. python e2e/admin-web/profile/test_profile.py
 
   test:admin:skills:
     desc: Run skills CRUD tests
     cmds:
-      - python e2e/admin-web/skills/test_skills_crud.py
+      - PYTHONPATH=. python e2e/admin-web/skills/test_skills_crud.py
 
   test:admin:experience:
     desc: Run work experience CRUD tests
     cmds:
-      - python e2e/admin-web/experience/test_experience_crud.py
+      - PYTHONPATH=. python e2e/admin-web/experience/test_experience_crud.py
 
   test:admin:certifications:
     desc: Run certifications CRUD tests
     cmds:
-      - python e2e/admin-web/certifications/test_certifications_crud.py
+      - PYTHONPATH=. python e2e/admin-web/certifications/test_certifications_crud.py
 
   test:admin:projects:
     desc: Run portfolio projects CRUD tests
     cmds:
-      - python e2e/admin-web/portfolio-projects/test_portfolio_projects_crud.py
+      - PYTHONPATH=. python e2e/admin-web/portfolio-projects/test_portfolio_projects_crud.py
 
   test:admin:paints:
     desc: Run miniatures paints CRUD tests
     cmds:
-      - python e2e/admin-web/miniatures/test_paints_crud.py
+      - PYTHONPATH=. python e2e/admin-web/miniatures/test_paints_crud.py
 
   test:admin:themes:
     desc: Run miniatures themes CRUD tests
     cmds:
-      - python e2e/admin-web/miniatures/test_themes_crud.py
+      - PYTHONPATH=. python e2e/admin-web/miniatures/test_themes_crud.py
 
   test:admin:miniatures:
     desc: Run miniatures projects CRUD tests
     cmds:
-      - python e2e/admin-web/miniatures/test_projects_crud.py
+      - PYTHONPATH=. python e2e/admin-web/miniatures/test_projects_crud.py
 
   test:admin:messaging:
     desc: Run messaging CRUD tests
     cmds:
-      - python e2e/admin-web/messaging/test_messaging_crud.py
+      - PYTHONPATH=. python e2e/admin-web/messaging/test_messaging_crud.py
 
   test:admin:rbac:
     desc: Run all RBAC tests (admin + demo user)
     cmds:
-      - python e2e/admin-web/rbac/test_rbac_admin_walkthrough.py
-      - python e2e/admin-web/rbac/test_rbac_demo_user.py
+      - PYTHONPATH=. python e2e/admin-web/rbac/test_rbac_admin_walkthrough.py
+      - PYTHONPATH=. python e2e/admin-web/rbac/test_rbac_demo_user.py
 
   test:admin:rbac:admin:
     desc: Run RBAC admin walkthrough test
     cmds:
-      - python e2e/admin-web/rbac/test_rbac_admin_walkthrough.py
+      - PYTHONPATH=. python e2e/admin-web/rbac/test_rbac_admin_walkthrough.py
 
   test:admin:rbac:demo:
     desc: Run RBAC demo user restrictions test
     cmds:
-      - python e2e/admin-web/rbac/test_rbac_demo_user.py
+      - PYTHONPATH=. python e2e/admin-web/rbac/test_rbac_demo_user.py
 
   # Individual public-web tests
   test:public:home:
     desc: Run home page test
     cmds:
-      - python e2e/public-web/test_home_page.py
+      - PYTHONPATH=. python e2e/public-web/test_home_page.py
 
   test:public:contact:
     desc: Run contact form test
     cmds:
-      - python e2e/public-web/test_contact_form.py
+      - PYTHONPATH=. python e2e/public-web/test_contact_form.py
 
   test:public:gallery:
     desc: Run miniatures gallery test
     cmds:
-      - python e2e/public-web/test_miniatures_gallery.py
+      - PYTHONPATH=. python e2e/public-web/test_miniatures_gallery.py
 
   test:public:errors:
     desc: Run error pages test
     cmds:
-      - python e2e/public-web/test_error_pages.py
+      - PYTHONPATH=. python e2e/public-web/test_error_pages.py
 
   test:public:projects:
     desc: Run projects page test
     cmds:
-      - python e2e/public-web/test_projects_page.py
+      - PYTHONPATH=. python e2e/public-web/test_projects_page.py
 
   # Setup and configuration
   setup:
@@ -140,12 +123,11 @@ tasks:
       - python -m playwright install chromium
       - echo "Testing environment setup complete!"
 
-  setup:dev:
-    desc: Install development dependencies (linting tools)
-    deps:
-      - setup
+  ci:install-tools:
+    desc: Install the CI tools repo-checks runs (requires pip and go)
     cmds:
-      - echo "Development tools installed!"
+      - python -m pip install yamllint==1.38.0
+      - go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   setup:env:
     desc: Create .env file from template
@@ -158,17 +140,10 @@ tasks:
 
   # Cleanup tasks
   clean:
-    desc: Clean test artifacts and screenshots
+    desc: Clean screenshots, reports and the saved auth session
+    # Resolves TEST_SCREENSHOT_DIR/TEST_RESULTS_DIR the same way the suite does
     cmds:
-      - cmd: rm -rf /tmp/*.png e2e/auth/.auth/
-        platforms: [linux, darwin]
-        ignore_error: true
-      - cmd: if exist C:\tmp\*.png del C:\tmp\*.png
-        platforms: [windows]
-        ignore_error: true
-      - cmd: if exist e2e\auth\.auth rmdir /s /q e2e\auth\.auth
-        platforms: [windows]
-        ignore_error: true
+      - python -c "from e2e.common.results import clean_artifacts; clean_artifacts()"
       - echo "Cleaned test artifacts"
 
   clean:cache:
@@ -194,9 +169,10 @@ tasks:
     cmds:
       - echo "Available test suites:"
       - echo ""
+      - echo "    task test                    - Run the full suite"
+      - echo "    task test:headless           - Run the full suite headless"
+      - echo ""
       - echo "  ADMIN-WEB TESTS:"
-      - echo "    task test:admin              - Run all admin-web tests"
-      - echo "    task test:admin:headless     - Run admin-web tests headless"
       - echo "    task test:admin:auth         - Authentication flow"
       - echo "    task test:admin:dashboard    - Dashboard navigation"
       - echo "    task test:admin:profile      - Profile management"
@@ -213,8 +189,6 @@ tasks:
       - echo "    task test:admin:rbac:demo    - RBAC demo user restrictions"
       - echo ""
       - echo "  PUBLIC-WEB TESTS:"
-      - echo "    task test:public             - Run all public-web tests"
-      - echo "    task test:public:headless    - Run public-web tests headless"
       - echo "    task test:public:home        - Home page"
       - echo "    task test:public:projects    - Projects page"
       - echo "    task test:public:contact     - Contact form"
@@ -266,12 +240,27 @@ tasks:
   lint:pylint:
     desc: Run pylint static analysis
     cmds:
-      - python -m pylint e2e/ run_admin_tests.py run_public_tests.py
+      - python -m pylint e2e/ run_tests.py
 
   lint:mypy:
     desc: Run mypy type checking
     cmds:
-      - python -m mypy e2e/common e2e/auth run_admin_tests.py run_public_tests.py
+      - python -m mypy e2e/common e2e/auth run_tests.py
+
+  lint:yaml:
+    desc: Lint YAML files
+    cmds:
+      - python -m yamllint .
+
+  lint:actionlint:
+    desc: Lint GitHub Actions workflow files
+    cmds:
+      - actionlint
+
+  lint:markdown:
+    desc: Lint Markdown files
+    cmds:
+      - npx --yes markdownlint-cli2@latest
 
   format:
     desc: Auto-format code with black and isort
@@ -280,32 +269,29 @@ tasks:
       - python -m isort .
       - echo "Code formatted successfully!"
 
-  format:check:
-    desc: Check if code needs formatting (dry run)
-    cmds:
-      - python -m black --check .
-      - python -m isort --check-only .
-
   # CI/CD tasks
   ci:all:
-    desc: Run all CI checks (lint only, no tests)
+    desc: Run all CI checks (lint only, no tests; ci:checks with grouped output)
     cmds:
-      - task: lint:black
-      - task: lint:flake8
-      - task: lint:isort
-      - task: lint:pylint
-      - task: lint:mypy
+      - task: setup
+      - task: ci:install-tools
+      - task --output=group ci:checks
+      - echo "All CI checks passed!"
 
-  ci:admin:
-    desc: Run CI checks for admin-web (lint + admin tests headless)
-    cmds:
-      - task: lint
-      - task: check:env
-      - TEST_HEADLESS=true python run_admin_tests.py --no-confirm
+  ci:checks:
+    desc: Run the CI checks in parallel
+    deps:
+      - lint:black
+      - lint:flake8
+      - lint:isort
+      - lint:pylint
+      - lint:mypy
+      - lint:yaml
+      - lint:actionlint
+      - lint:markdown
 
-  ci:public:
-    desc: Run CI checks for public-web (lint + public tests headless)
+  ci:fix:
+    desc: Auto-fix all fixable issues (format, lint:markdown)
     cmds:
-      - task: lint
-      - task: check:env
-      - TEST_HEADLESS=true python run_public_tests.py --no-confirm
+      - task: format
+      - npx --yes markdownlint-cli2@latest --fix

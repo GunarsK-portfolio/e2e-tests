@@ -6,29 +6,27 @@ End-to-end tests for portfolio applications using Playwright and Python.
 
 ```bash
 # Setup
-pip install -r requirements.txt
-playwright install chromium
+task setup                        # Install dependencies and Chromium
 task setup:env                    # Create .env from template
 
 # Edit .env with your credentials
 TEST_ADMIN_USERNAME=admin
 TEST_ADMIN_PASSWORD=your_password
-TEST_ADMIN_WEB_URL=http://localhost:81
-TEST_PUBLIC_WEB_URL=http://localhost
+TEST_ADMIN_WEB_URL=https://localhost:8443
+TEST_PUBLIC_WEB_URL=https://localhost
 
 # Optional: Demo user for RBAC tests (defaults: demo/demo123)
 TEST_DEMO_USERNAME=demo
 TEST_DEMO_PASSWORD=demo123
 
 # Run tests
-task test:admin                   # Admin-web tests
-task test:public                  # Public-web tests
-task test:admin:skills            # Individual test suite
+task test                         # Full suite
+task test:admin:skills            # One test
 ```
 
 ## Prerequisites
 
-- Python 3.12+
+- Python 3.13+
 - Running services via Docker Compose
 - Valid admin credentials in `.env` (for admin tests)
 
@@ -36,7 +34,7 @@ Start services:
 
 ```bash
 cd ../infrastructure
-docker-compose up -d
+docker compose up -d
 ```
 
 ## Available Commands
@@ -44,9 +42,12 @@ docker-compose up -d
 ### Testing
 
 ```bash
+# Full suite: every e2e/**/test_*.py, in a shuffled order
+task test                         # Browser visible
+task test:headless                # Headless mode
+task test:interactive             # With a confirmation prompt
+
 # Admin-web tests (require authentication)
-task test:admin                   # All admin tests (browser visible)
-task test:admin:headless          # All admin tests (headless mode)
 task test:admin:auth              # Authentication flow
 task test:admin:dashboard         # Dashboard navigation
 task test:admin:profile           # Profile management
@@ -63,8 +64,6 @@ task test:admin:rbac:admin        # RBAC admin walkthrough
 task test:admin:rbac:demo         # RBAC demo user restrictions
 
 # Public-web tests (no authentication required)
-task test:public                  # All public tests (browser visible)
-task test:public:headless         # All public tests (headless mode)
 task test:public:home             # Home page
 task test:public:projects         # Projects page
 task test:public:contact          # Contact form
@@ -75,10 +74,10 @@ task test:public:errors           # Error pages
 ### Code Quality
 
 ```bash
-task lint                         # Run all linters (black, flake8, isort, pylint, mypy)
+task lint                         # black, flake8, isort, pylint, mypy
 task format                       # Auto-format code
-task ci:admin                     # Run all CI checks (admin tests)
-task ci:public                    # Run all CI checks (public tests)
+task ci:all                       # Run all CI checks (lint only, no tests)
+task ci:fix                       # Auto-fix formatting and Markdown
 ```
 
 ### Maintenance
@@ -87,9 +86,20 @@ task ci:public                    # Run all CI checks (public tests)
 task setup                        # Install dependencies
 task setup:env                    # Create .env
 task check:env                    # Verify configuration
-task clean                        # Clean cache and screenshots
+task clean                        # Clean screenshots, reports and the saved session
 task list                         # List all test suites
 ```
+
+### Runner options
+
+```bash
+python run_tests.py --no-confirm --seed 1234      # Replay one shuffled order
+python run_tests.py --no-confirm --max-failures 3 # Stop after 3 failures
+python run_tests.py --no-confirm --workers 2      # 2 tests at once (default 1)
+```
+
+The runner writes `test-results/report.json`. With more than one worker it also
+keeps each test's output in `test-results/logs/`.
 
 ## Test Suites
 
@@ -257,15 +267,17 @@ For CI with HTTPS/Traefik, set `TEST_IGNORE_HTTPS_ERRORS=true` and use HTTPS URL
 ## CI/CD
 
 ```bash
-task ci:admin                     # Linting + admin tests headless
-task ci:public                    # Linting + public tests headless
+task ci:all                       # Linting, as CI runs it
 ```
 
 GitHub Actions workflows:
-- `admin-api`, `admin-web` repos run admin tests via `e2e.yml`
-- `public-api`, `public-web` repos run public tests via `e2e.yml`
+
+- `admin-api`, `public-api`, `admin-web` and `public-web` run the full suite
+  through the shared `e2e.yml` in the `workflows` repo, inside the Playwright
+  container
 
 Configured with:
+
 - GitHub Actions workflow (`.github/workflows/ci.yml`)
 - CodeRabbit for automated reviews (`.coderabbit.yaml`)
 - Renovate for dependency updates (`renovate.json`)
@@ -287,7 +299,7 @@ All code passes with **pylint 10.00/10**:
 ```bash
 task clean                        # Clear saved context
 task check:env                    # Verify config
-task test:admin                   # Re-authenticate
+task test:admin:auth              # Re-authenticate
 ```
 
 **Services not running:**
@@ -295,7 +307,7 @@ task test:admin                   # Re-authenticate
 ```bash
 docker ps                         # Check status
 cd ../infrastructure
-docker-compose up -d              # Start services
+docker compose up -d              # Start services
 ```
 
 ## Development
@@ -325,13 +337,16 @@ Add task to `Taskfile.yml`:
 test:admin:new-feature:
   desc: Run new feature tests
   cmds:
-    - python e2e/admin-web/new_feature/test_new_feature.py
+    - PYTHONPATH=. python e2e/admin-web/new_feature/test_new_feature.py
 ```
+
+`run_tests.py` discovers every `test_*.py` under `e2e/`, so the full suite needs
+no change.
 
 ## Test Statistics
 
 | Test Suite | Steps | Coverage |
-|------------|-------|----------|
+| ---------- | ----- | -------- |
 | **Admin-Web Tests** | | |
 | Authentication Flow | 11 | Login, logout, session management, protected routes |
 | Dashboard Navigation | 10 | Page navigation, routing, layout verification |
@@ -373,6 +388,7 @@ screenshot capture for visual regression documentation.
 ## Test Assets
 
 Test files are located in `test-files/`:
+
 - `test-image.jpg` - Used for theme cover images and project image uploads
 - `test-avatar.jpg` - Used for profile avatar upload testing
 - `test-resume.pdf` - Used for profile resume upload testing
@@ -380,8 +396,9 @@ Test files are located in `test-files/`:
 ## Notes
 
 - Tests run with browser visible by default
-- Screenshots saved to system temp directory (configurable via TEST_SCREENSHOT_DIR)
-- All tests are independent and can run in any order
+- Screenshots saved to `e2e-screenshots/` in the system temp directory
+  (configurable via TEST_SCREENSHOT_DIR)
+- All tests are independent and run in a shuffled order
 - Test data uses timestamps for uniqueness
 - Profile test restores original data after execution
 - Helper-based pattern eliminates raw HTML selectors for better maintainability

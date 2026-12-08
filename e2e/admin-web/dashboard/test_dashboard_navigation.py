@@ -145,7 +145,6 @@ def test_dashboard_navigation():
             print("  [PASS] Navigation to Messaging")
             print("  [PASS] Return to Dashboard")
             print("  [PASS] Root URL redirect")
-            print("\nScreenshots saved to /tmp/test_dashboard_*.png")
 
             return True
 

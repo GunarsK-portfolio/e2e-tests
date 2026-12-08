@@ -437,7 +437,6 @@ def test_skills_crud():
             print("  [PASS] Verify deletion")
             print("\n  OVERALL:")
             print("  [PASS] Verify deletions persist after reload")
-            print("\nScreenshots saved to /tmp/test_skills_*.png")
 
             return True
 

@@ -12,6 +12,9 @@ from pathlib import Path
 
 from e2e.common.config import get_config
 
+# Saved browser session, reused across tests
+AUTH_DIR = Path(__file__).parent / ".auth"
+
 
 class AuthManager:
     """Manages authentication for E2E tests"""
@@ -27,7 +30,7 @@ class AuthManager:
         """
         self.config = get_config()
         self.base_url = base_url or self.config["admin_web_url"]
-        self.context_path = Path(__file__).parent / ".auth" / "context.json"
+        self.context_path = AUTH_DIR / "context.json"
         self.credentials = {
             "username": username or self.config["admin_username"],
             "password": password or self.config["admin_password"],

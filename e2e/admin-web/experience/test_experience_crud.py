@@ -371,7 +371,6 @@ def test_experience_crud():
             print("  [PASS] Delete work experience")
             print("  [PASS] Verify deletion")
             print("  [PASS] Verify deletion persists after reload")
-            print("\nScreenshots saved to /tmp/test_experience_*.png")
 
             return True
 

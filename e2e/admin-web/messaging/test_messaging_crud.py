@@ -412,7 +412,6 @@ def test_messaging_crud():
             print("  [PASS] Messages search functionality (if messages exist)")
             print("  [PASS] Delete recipient")
             print("  [PASS] Verify deletion")
-            print("\nScreenshots saved to /tmp/test_messaging_*.png")
 
         except AssertionError as e:
             print(f"\n[ASSERTION ERROR] {e}")

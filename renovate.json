@@ -2,14 +2,29 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
-    ":dependencyDashboard",
     ":semanticCommits",
-    ":separateMajorReleases",
-    ":combinePatchMinorReleases",
-    ":label(testing)"
+    ":label(testing)",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "customManagers": [
+    {
+      "description": "Linters ci:install-tools pins to repo-checks.yml's versions",
+      "customType": "regex",
+      "managerFilePatterns": ["/^Taskfile\\.yml$/"],
+      "matchStrings": ["(?<depName>yamllint)==(?<currentValue>[^\\s]+)"],
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "description": "Go tools ci:install-tools pins to repo-checks.yml's versions",
+      "customType": "regex",
+      "managerFilePatterns": ["/^Taskfile\\.yml$/"],
+      "matchStrings": ["go install (?<depName>[^@\\s]+?)(?:/cmd/[^@\\s]+)?@(?<currentValue>v[^\\s]+)"],
+      "datasourceTemplate": "go"
+    }
   ],
   "timezone": "Europe/Riga",
   "schedule": ["every weekend"],
+  "minimumReleaseAge": "7 days",
   "packageRules": [
     {
       "matchUpdateTypes": ["patch"],
@@ -46,15 +61,15 @@
       "groupName": "GitHub Actions",
       "automerge": true,
       "labels": ["ci"]
+    },
+    {
+      "description": "Our own workflows skip the release-age wait",
+      "matchPackageNames": ["GunarsK-portfolio/workflows"],
+      "minimumReleaseAge": null
     }
   ],
   "rangeStrategy": "bump",
   "prHourlyLimit": 5,
   "prConcurrentLimit": 10,
-  "rebaseWhen": "behind-base-branch",
-  "pip_requirements": {
-    "managerFilePatterns": [
-      "/(^|/)requirements\.txt$/"
-    ]
-  }
+  "rebaseWhen": "behind-base-branch"
 }

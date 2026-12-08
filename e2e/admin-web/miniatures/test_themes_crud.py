@@ -249,7 +249,6 @@ def test_themes_crud():
             print("  [PASS] Data persistence after reload")
             print("  [PASS] Delete theme")
             print("  [PASS] Verify deletion")
-            print("\nScreenshots saved to /tmp/test_themes_*.png")
 
             return True
 

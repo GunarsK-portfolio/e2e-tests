@@ -423,7 +423,6 @@ def test_profile():
             print("  [PASS] Data persistence after reload")
             print("  [PASS] Update profile again")
             print("  [PASS] Restore original data")
-            print("\nScreenshots saved to /tmp/test_profile_*.png")
 
             return True
 
