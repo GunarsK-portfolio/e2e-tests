@@ -16,6 +16,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -24,15 +25,20 @@ from pathlib import Path
 from typing import Any
 
 from e2e.common.config import PROJECT_DIR
-from e2e.common.results import record_key, results_dir
+from e2e.common.results import logs_dir, record_key, report_path
 
 DEFAULT_TIMEOUT = 300
 # The tests share the seeded admin and demo accounts and one saved session
 DEFAULT_WORKERS = 1
+# Running tests; each has its own session on POSIX, so Ctrl+C never reaches them
+LIVE_PROCS: set["subprocess.Popen[str]"] = set()
+# Set on Ctrl+C under LIVE_LOCK, so a test a worker starts meanwhile is killed too
+STOPPING = threading.Event()
+LIVE_LOCK = threading.Lock()
 
 
 def terminate_tree(proc: "subprocess.Popen[str]") -> None:
-    """Kill a timed-out test and the browsers it spawned.
+    """Kill a test and the browsers it spawned.
 
     Killing the Python child alone leaves Chromium and its node driver running.
     """
@@ -51,7 +57,6 @@ class TestRunner:
     """Discovers, runs and reports the portfolio E2E suite"""
 
     def __init__(self, timeout: int, workers: int, max_failures: int) -> None:
-        self.results_dir = results_dir()
         self.timeout = timeout
         self.workers = workers
         self.max_failures = max_failures
@@ -130,6 +135,11 @@ class TestRunner:
                 # Own process group on POSIX
                 start_new_session=sys.platform != "win32",
             ) as proc:
+                with LIVE_LOCK:
+                    LIVE_PROCS.add(proc)
+                    stopping = STOPPING.is_set()
+                if stopping:
+                    terminate_tree(proc)
                 try:
                     stdout, _ = proc.communicate(timeout=self.timeout)
                 except subprocess.TimeoutExpired:
@@ -139,6 +149,9 @@ class TestRunner:
                 else:
                     result["returncode"] = proc.returncode
                     result["success"] = proc.returncode == 0
+                finally:
+                    with LIVE_LOCK:
+                        LIVE_PROCS.discard(proc)
                 output = stdout or ""
         except Exception as err:
             result["error"] = f"{type(err).__name__}: {err}"
@@ -156,9 +169,9 @@ class TestRunner:
 
         if output:
             try:
-                logs_dir = self.results_dir / "logs"
-                logs_dir.mkdir(parents=True, exist_ok=True)
-                log_path = logs_dir / f"{record_key(path)}.log"
+                log_dir = logs_dir()
+                log_dir.mkdir(parents=True, exist_ok=True)
+                log_path = log_dir / f"{record_key(path)}.log"
                 log_path.write_text(output, encoding="utf-8")
                 result["log"] = str(log_path)
             except OSError as err:
@@ -181,8 +194,7 @@ class TestRunner:
             return False
         random.Random(shuffle_seed).shuffle(tests)
 
-        # Clear the previous run's logs
-        shutil.rmtree(self.results_dir / "logs", ignore_errors=True)
+        shutil.rmtree(logs_dir(), ignore_errors=True)
         self.start_time = datetime.now(timezone.utc)
 
         print("\n" + "=" * 70)
@@ -194,11 +206,18 @@ class TestRunner:
         cap = self.max_failures or "off"
         print(f"Order: shuffled, seed {shuffle_seed} | Max failures: {cap}")
 
-        if self.workers > 1:
-            with ThreadPoolExecutor(max_workers=self.workers) as pool:
+        # One worker too, so Ctrl+C always lands here, outside the tests' threads
+        with ThreadPoolExecutor(max_workers=self.workers) as pool:
+            try:
                 self.results = list(pool.map(self.run_gated, tests))
-        else:
-            self.results = [self.run_gated(test) for test in tests]
+            except KeyboardInterrupt:
+                pool.shutdown(wait=False, cancel_futures=True)
+                with LIVE_LOCK:
+                    STOPPING.set()
+                    procs = list(LIVE_PROCS)
+                for proc in procs:
+                    terminate_tree(proc)
+                raise
 
         finished = datetime.now(timezone.utc)
         self.write_report(shuffle_seed, finished)
@@ -221,8 +240,8 @@ class TestRunner:
             "not_run": len(not_run),
             "tests": self.results,
         }
-        self.results_dir.mkdir(parents=True, exist_ok=True)
-        path = self.results_dir / "report.json"
+        path = report_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         return path
 
@@ -254,7 +273,7 @@ class TestRunner:
         for result in passed:
             print(f"  - {result['id']} ({result['duration_s']}s)")
 
-        print(f"\nReport: {self.results_dir / 'report.json'}")
+        print(f"\nReport: {report_path()}")
         print("=" * 70)
 
         return not failed and not not_run

@@ -82,7 +82,7 @@ class TestConfig:
             # An empty value means the system temp directory
             "screenshot_dir": self._get_value("TEST_SCREENSHOT_DIR", env_vars=env_vars)
             or tempfile.gettempdir(),
-            # Results dir, relative to the repo; empty falls back so `task clean` spares the repo
+            # Results dir, relative to the repo; empty falls back to test-results
             "results_dir": str(
                 PROJECT_DIR
                 / (self._get_value("TEST_RESULTS_DIR", env_vars=env_vars) or "test-results")

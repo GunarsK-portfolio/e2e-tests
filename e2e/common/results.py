@@ -19,16 +19,29 @@ def results_dir() -> Path:
     return Path(get_config()["results_dir"])
 
 
+def logs_dir() -> Path:
+    """Folder of the run's captured test logs."""
+    return results_dir() / "logs"
+
+
+def report_path() -> Path:
+    """The run's machine-readable report."""
+    return results_dir() / "report.json"
+
+
 def screenshots_dir() -> Path:
     """Folder of this run's screenshots."""
     return Path(get_config()["screenshot_dir"]) / SCREENSHOT_ROOT
 
 
 def clean_artifacts() -> None:
-    """Delete the screenshots, reports and saved session a run leaves behind."""
-    for target in (screenshots_dir(), results_dir(), AUTH_DIR):
+    """Delete only what a run writes; results_dir() comes from the environment."""
+    for target in (screenshots_dir(), logs_dir(), AUTH_DIR):
         shutil.rmtree(target, ignore_errors=True)
         print(f"Removed {target}")
+    report = report_path()
+    report.unlink(missing_ok=True)
+    print(f"Removed {report}")
 
 
 def record_key(script_path: Path) -> str:
