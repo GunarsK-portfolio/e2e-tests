@@ -374,7 +374,6 @@ def test_portfolio_projects_crud():
             print("  [PASS] Delete portfolio project")
             print("  [PASS] Verify deletion")
             print("  [PASS] Verify deletion persists after reload")
-            print("\nScreenshots saved to /tmp/test_portfolio_*.png")
 
             return True
 

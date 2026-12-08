@@ -272,7 +272,6 @@ def test_projects_crud():
             print("  [PASS] Data persistence after reload")
             print("  [PASS] Delete project")
             print("  [PASS] Verify deletion")
-            print("\nScreenshots saved to /tmp/test_projects_*.png")
 
             return True
 

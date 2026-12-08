@@ -2,11 +2,11 @@
 Common helper functions for E2E tests
 """
 
-import tempfile
-from pathlib import Path
 from typing import Optional, Tuple
 
 from playwright.sync_api import Locator, Page
+
+from e2e.common.results import screenshots_dir
 
 # ========================================
 # CONSTANTS
@@ -21,8 +21,7 @@ LABEL_OR_PLACEHOLDER_REQUIRED_ERROR = "Either 'label' or 'placeholder' must be p
 
 def take_screenshot(page, name, description=""):
     """Take a screenshot with consistent naming"""
-    temp_dir = Path(tempfile.gettempdir())
-    path = temp_dir / f"test_{name}.png"
+    path = screenshots_dir() / f"test_{name}.png"
     page.screenshot(path=str(path))
     if description:
         print(f"   [SCREENSHOT] {description}: {path}")

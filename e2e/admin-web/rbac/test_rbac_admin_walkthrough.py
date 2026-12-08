@@ -320,7 +320,6 @@ def test_rbac_admin_walkthrough():
             print("  [PASS] Miniatures - All tabs with Add buttons")
             print("  [PASS] Messaging - Recipients Add + Messages tab accessible")
             print("  [PASS] Profile - Editable fields + file uploads")
-            print("\nScreenshots saved to /tmp/test_rbac_admin_*.png")
 
             return True
 

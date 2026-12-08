@@ -222,7 +222,6 @@ def test_paints_crud():
             print("  [PASS] Data persistence after reload")
             print("  [PASS] Delete paint")
             print("  [PASS] Verify deletion")
-            print("\nScreenshots saved to /tmp/test_paints_*.png")
 
             return True
 

@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+PROJECT_DIR = Path(__file__).resolve().parent.parent.parent
+
 
 class TestConfig:
     """Manages test configuration from .env file and environment variables"""
@@ -18,10 +20,7 @@ class TestConfig:
 
     def _load_env_file(self) -> Dict[str, str]:
         """Load variables from .env file"""
-        # Find testing directory (go up from common -> e2e -> testing)
-        config_file_path = Path(__file__).resolve()
-        testing_dir = config_file_path.parent.parent.parent
-        env_file = testing_dir / ".env"
+        env_file = PROJECT_DIR / ".env"
         env_vars = {}
 
         if env_file.exists():
@@ -75,27 +74,20 @@ class TestConfig:
             "demo_password": self._get_value("TEST_DEMO_PASSWORD", "demo123", env_vars),
             # URLs
             "admin_web_url": self._get_value("TEST_ADMIN_WEB_URL", "http://localhost:81", env_vars),
-            "admin_api_url": self._get_value(
-                "TEST_ADMIN_API_URL", "http://localhost:8083", env_vars
-            ),
-            "auth_api_url": self._get_value("TEST_AUTH_API_URL", "http://localhost:8084", env_vars),
             "public_web_url": self._get_value(
                 "TEST_PUBLIC_WEB_URL", "http://localhost:80", env_vars
             ),
-            "public_api_url": self._get_value(
-                "TEST_PUBLIC_API_URL", "http://localhost:8082", env_vars
-            ),
             # Test behavior
             "headless": self._parse_bool(self._get_value("TEST_HEADLESS", "false", env_vars)),
-            "screenshot_dir": self._get_value(
-                "TEST_SCREENSHOT_DIR", tempfile.gettempdir(), env_vars
+            # An empty value means the system temp directory
+            "screenshot_dir": self._get_value("TEST_SCREENSHOT_DIR", env_vars=env_vars)
+            or tempfile.gettempdir(),
+            # Results dir, relative to the repo; empty falls back to test-results
+            "results_dir": str(
+                PROJECT_DIR
+                / (self._get_value("TEST_RESULTS_DIR", env_vars=env_vars) or "test-results")
             ),
-            "slow_mo": int(self._get_value("TEST_SLOW_MO", "0", env_vars)),
-            "timeout": int(self._get_value("TEST_TIMEOUT", "30000", env_vars)),
             # Browser options
-            "browser": self._get_value(
-                "TEST_BROWSER", "chromium", env_vars
-            ),  # chromium, firefox, webkit
             "ignore_https_errors": self._parse_bool(
                 self._get_value("TEST_IGNORE_HTTPS_ERRORS", "false", env_vars)
             ),

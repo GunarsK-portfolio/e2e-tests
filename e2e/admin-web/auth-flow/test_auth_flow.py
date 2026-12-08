@@ -282,9 +282,6 @@ def test_auth_flow():
             print("  [PASS] Access denied after logout")
             print("  [PASS] All protected pages require authentication")
             print("  [PASS] Re-login after logout")
-            print("\nScreenshots saved to /tmp/:")
-            for i in range(1, 12):
-                print(f"  - auth_{i:02d}_*.png")
 
             return True
 
