@@ -1,9 +1,9 @@
 # Core testing dependencies
-playwright==1.65.2
+playwright==1.65.3
 
 # Code quality and linting
 black==26.12.0          # Code formatter
 flake8==7.5.0           # Linter
-isort==8.0.1           # Import sorter
+isort==9.0.2            # Import sorter
 pylint==4.1.5           # Static code analyzer
-mypy==1.20.2            # Type checker
+mypy==2.4.1             # Type checker
