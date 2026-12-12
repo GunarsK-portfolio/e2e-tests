@@ -51,7 +51,7 @@ jobs:
 
   repo-checks:
     name: Repo checks
-    uses: GunarsK-portfolio/workflows/.github/workflows/repo-checks.yml@f84106ee94e1e5959032ac66e617060d13475632 # main
+    uses: GunarsK-portfolio/workflows/.github/workflows/repo-checks.yml@d4ae426460490b67569a054b364c495af076734a # main
     with:
       yaml-lint: true
     permissions:
