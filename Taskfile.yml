@@ -90,11 +90,6 @@ tasks:
       - PYTHONPATH=. python e2e/admin-web/rbac/test_rbac_demo_user.py
 
   # Individual public-web tests
-  test:public:home:
-    desc: Run home page test
-    cmds:
-      - PYTHONPATH=. python e2e/public-web/test_home_page.py
-
   test:public:contact:
     desc: Run contact form test
     cmds:
@@ -189,7 +184,6 @@ tasks:
       - echo "    task test:admin:rbac:demo    - RBAC demo user restrictions"
       - echo ""
       - echo "  PUBLIC-WEB TESTS:"
-      - echo "    task test:public:home        - Home page"
       - echo "    task test:public:projects    - Projects page"
       - echo "    task test:public:contact     - Contact form"
       - echo "    task test:public:gallery     - Miniatures gallery"
