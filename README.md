@@ -64,7 +64,6 @@ task test:admin:rbac:admin        # RBAC admin walkthrough
 task test:admin:rbac:demo         # RBAC demo user restrictions
 
 # Public-web tests (no authentication required)
-task test:public:home             # Home page
 task test:public:projects         # Projects page
 task test:public:contact          # Contact form
 task test:public:gallery          # Miniatures gallery
@@ -207,17 +206,7 @@ keeps each test's output in `test-results/logs/`.
   - Blocked navigation to restricted pages
   - Permission-based UI element visibility
 
-### Public-Web Tests (5 suites)
-
-- **Home Page**:
-  - Hero section with title and description
-  - Skills display and types
-  - Work experience section
-  - Certifications display
-  - Featured projects section
-  - Contact CTA section
-  - Back to top functionality
-  - Page title verification
+### Public-Web Tests (4 suites)
 
 - **Projects Page**:
   - Featured Projects section on home
@@ -362,12 +351,11 @@ no change.
 | RBAC Admin Walkthrough | 12 | Full permissions, all resources, file uploads |
 | RBAC Demo User | 15 | Read-only access, hidden actions, view-only modals |
 | **Public-Web Tests** | | |
-| Home Page | 9 | Hero, skills, experience, certifications, featured projects |
 | Projects Page | 8 | Featured section, View All, grid, detail navigation |
 | Contact Form | 6 | Form validation, submission, error handling |
 | Miniatures Gallery | 9 | Theme grid, detail pages, carousel, navigation |
 | Error Pages | 4 | 404 page, navigation links |
-| **TOTAL** | **~197 steps** | **18 comprehensive test suites** |
+| **TOTAL** | **185 steps** | **17 comprehensive test suites** |
 
 ## Test Coverage
 
@@ -375,7 +363,7 @@ The test suites provide comprehensive coverage of the portfolio application:
 
 - **Admin-Web**: Full CRUD lifecycle testing for all management views with form
   validation, error handling, and file uploads
-- **Public-Web**: User journey testing including home page sections, contact form
+- **Public-Web**: User journey testing including projects navigation, contact form
   validation/submission, miniatures gallery navigation, and error page handling
 - **Authentication**: Complete auth flow from login through session management to
   logout with persistence verification
