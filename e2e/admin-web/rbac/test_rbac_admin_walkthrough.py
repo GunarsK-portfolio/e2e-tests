@@ -17,6 +17,7 @@ from e2e.common.helpers import (
     expand_sidebar,
     fill_text_input,
     find_dashboard_card,
+    find_table_row,
     navigate_to_page,
     navigate_to_tab,
     open_add_modal,
@@ -55,20 +56,11 @@ def verify_add_button_visible(page, button_text):
     return add_btn
 
 
-def verify_edit_button_in_row(page, row_identifier):
-    """Verify Edit button exists in a table row"""
-    row = page.locator(f'.n-data-table tbody tr:has-text("{row_identifier}")').first
-    edit_btn = row.locator('button[aria-label*="Edit" i]').first
-    expect(edit_btn).to_be_visible(timeout=3000)
-    return edit_btn
-
-
-def verify_delete_button_in_row(page, row_identifier):
-    """Verify Delete button exists in a table row"""
-    row = page.locator(f'.n-data-table tbody tr:has-text("{row_identifier}")').first
-    delete_btn = row.locator('button[aria-label*="Delete" i]').first
-    expect(delete_btn).to_be_visible(timeout=3000)
-    return delete_btn
+def verify_row_actions(row):
+    """Verify a table row shows its Edit and Delete buttons"""
+    for action in ("Edit", "Delete"):
+        expect(row.locator(f'button[aria-label*="{action}" i]').first).to_be_visible(timeout=3000)
+    print("   [OK] Edit and Delete buttons visible in row")
 
 
 def test_rbac_admin_walkthrough():
@@ -170,10 +162,7 @@ def test_rbac_admin_walkthrough():
             # Verify in table and check Edit/Delete buttons
             page.wait_for_timeout(500)
             search_and_verify(page, test_skill_type, "skill type")
-            verify_edit_button_in_row(page, test_skill_type)
-            print("   [OK] Edit button visible in row")
-            verify_delete_button_in_row(page, test_skill_type)
-            print("   [OK] Delete button visible in row")
+            verify_row_actions(find_table_row(page, test_skill_type).first)
 
             # Edit the skill type
             modal = open_edit_modal(page, test_skill_type)
@@ -206,12 +195,7 @@ def test_rbac_admin_walkthrough():
             # Look for any row in the table
             table_rows = page.locator(".n-data-table tbody tr")
             if table_rows.count() > 0:
-                first_row = table_rows.first
-                edit_btn = first_row.locator('button[aria-label*="Edit" i]').first
-                delete_btn = first_row.locator('button[aria-label*="Delete" i]').first
-                expect(edit_btn).to_be_visible(timeout=3000)
-                expect(delete_btn).to_be_visible(timeout=3000)
-                print("   [OK] Edit and Delete buttons visible on existing data")
+                verify_row_actions(table_rows.first)
             else:
                 print("   [INFO] No existing certifications to verify buttons on")
 
@@ -228,12 +212,7 @@ def test_rbac_admin_walkthrough():
 
             table_rows = page.locator(".n-data-table tbody tr")
             if table_rows.count() > 0:
-                first_row = table_rows.first
-                edit_btn = first_row.locator('button[aria-label*="Edit" i]').first
-                delete_btn = first_row.locator('button[aria-label*="Delete" i]').first
-                expect(edit_btn).to_be_visible(timeout=3000)
-                expect(delete_btn).to_be_visible(timeout=3000)
-                print("   [OK] Edit and Delete buttons visible on existing data")
+                verify_row_actions(table_rows.first)
 
             take_screenshot(page, "rbac_admin_07_experience", "Work Experience access")
 
@@ -295,10 +274,10 @@ def test_rbac_admin_walkthrough():
             expect(name_input).not_to_be_disabled(timeout=3000)
             print("   [OK] Profile fields are editable")
 
-            # Check for file upload buttons (avatar, resume)
+            # Check for the avatar upload
             upload_area = page.locator(".n-upload-dragger").first
             expect(upload_area).to_be_visible(timeout=3000)
-            print("   [OK] File upload available")
+            print("   [OK] Avatar upload available")
 
             take_screenshot(page, "rbac_admin_11_profile", "Profile access")
 
@@ -319,7 +298,7 @@ def test_rbac_admin_walkthrough():
             print("  [PASS] Portfolio Projects - Add button visible")
             print("  [PASS] Miniatures - All tabs with Add buttons")
             print("  [PASS] Messaging - Recipients Add + Messages tab accessible")
-            print("  [PASS] Profile - Editable fields + file uploads")
+            print("  [PASS] Profile - Editable fields + avatar upload")
 
             return True
 

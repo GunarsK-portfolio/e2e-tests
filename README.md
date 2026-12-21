@@ -104,27 +104,26 @@ keeps each test's output in `test-results/logs/`.
 
 ### Admin-Web Tests (13 suites)
 
-- **Authentication Flow** (11 steps):
+- **Authentication Flow**:
   - Login/logout functionality
   - Invalid credentials handling
   - Session persistence (reload and new tab)
   - Protected route access control
   - Re-login after logout
 
-- **Dashboard Navigation** (11 steps):
+- **Dashboard Navigation**:
   - Dashboard layout verification
   - Navigation to all feature pages (including Messaging)
   - Root URL redirect testing
 
-- **Profile** (14 steps):
+- **Profile**:
   - Basic information and contact info updates
   - Avatar upload with image cropper
-  - Resume upload (PDF/DOC/DOCX)
-  - File deletion (avatar and resume)
+  - Avatar deletion
   - Form validation
   - Data persistence testing
 
-- **Work Experience** (11 steps):
+- **Work Experience**:
   - Full CRUD operations
   - Date range handling (start/end dates)
   - "Currently working here" toggle
@@ -132,7 +131,7 @@ keeps each test's output in `test-results/logs/`.
   - Form validation
   - Data persistence testing
 
-- **Skills** (13 steps):
+- **Skills**:
   - Dual-tab CRUD (Skills + Skill Types)
   - Skill type association
   - Form validation
@@ -140,7 +139,7 @@ keeps each test's output in `test-results/logs/`.
   - Display order management
   - Data persistence testing
 
-- **Certifications** (11 steps):
+- **Certifications**:
   - Full CRUD with date validation
   - Credential ID and URL management
   - Status calculation (Valid/Expired/No Expiry)
@@ -148,7 +147,7 @@ keeps each test's output in `test-results/logs/`.
   - Multi-field search
   - Data persistence testing
 
-- **Portfolio Projects** (13 steps):
+- **Portfolio Projects**:
   - Full CRUD operations
   - Category selection and ongoing project toggle
   - GitHub and Live Demo URL validation
@@ -156,21 +155,21 @@ keeps each test's output in `test-results/logs/`.
   - Search functionality
   - Data persistence testing
 
-- **Miniatures - Themes** (9 steps):
+- **Miniatures - Themes**:
   - Full CRUD operations
   - Cover image upload and removal
   - Display order management
   - Search by name and description
   - Data persistence testing
 
-- **Miniatures - Paints** (9 steps):
+- **Miniatures - Paints**:
   - Full CRUD operations
   - Color picker for hex values
   - Paint type and manufacturer management
   - Search by name and manufacturer
   - Data persistence testing
 
-- **Miniatures - Projects** (9 steps):
+- **Miniatures - Projects**:
   - Full CRUD operations
   - Theme association and project details
   - Multiple image uploads (up to 3)
@@ -179,7 +178,7 @@ keeps each test's output in `test-results/logs/`.
   - Search by title and manufacturer
   - Data persistence testing
 
-- **Messaging** (15 steps):
+- **Messaging**:
   - Recipients CRUD (create, edit, delete)
   - Email and name validation
   - Active/Inactive status toggle
@@ -188,15 +187,15 @@ keeps each test's output in `test-results/logs/`.
   - Search by email, name, subject
   - Data persistence testing
 
-- **RBAC - Admin Walkthrough** (12 steps):
+- **RBAC - Admin Walkthrough**:
   - Full admin permissions verification
   - All sidebar navigation items accessible
   - CRUD operations on all resources
-  - File upload permissions (avatar, resume, images)
+  - Avatar upload permission
   - Delete operations confirmation
   - Permission indicators in UI
 
-- **RBAC - Demo User Restrictions** (15 steps):
+- **RBAC - Demo User Restrictions**:
   - Limited sidebar navigation (hidden items)
   - Read-only access to permitted resources
   - View button instead of Edit for read-only
@@ -339,8 +338,8 @@ no change.
 | **Admin-Web Tests** | | |
 | Authentication Flow | 11 | Login, logout, session management, protected routes |
 | Dashboard Navigation | 10 | Page navigation, routing, layout verification |
-| Profile Management | 14 | CRUD, avatar upload, resume upload, file deletion |
-| Work Experience CRUD | 11 | CRUD, date handling, search |
+| Profile Management | 11 | CRUD, avatar upload and deletion |
+| Work Experience CRUD | 13 | CRUD, date handling, search |
 | Skills CRUD | 19 | Dual-tab CRUD, skill types, associations |
 | Certifications CRUD | 11 | CRUD, date validation, credential URLs, status |
 | Portfolio Projects CRUD | 13 | CRUD, URL validation, categories, ongoing toggle |
@@ -348,13 +347,13 @@ no change.
 | Miniatures Paints CRUD | 9 | CRUD, color picker, manufacturer search |
 | Miniatures Projects CRUD | 9 | CRUD, multi-image upload, theme association |
 | Messaging CRUD | 15 | Recipients CRUD, messages viewing, search |
-| RBAC Admin Walkthrough | 12 | Full permissions, all resources, file uploads |
-| RBAC Demo User | 15 | Read-only access, hidden actions, view-only modals |
+| RBAC Admin Walkthrough | 11 | Full permissions, all resources, avatar upload |
+| RBAC Demo User | 11 | Read-only access, hidden actions, view-only modals |
 | **Public-Web Tests** | | |
 | Projects Page | 8 | Featured section, View All, grid, detail navigation |
-| Contact Form | 6 | Form validation, submission, error handling |
+| Contact Form | 9 | Form validation, submission, error handling |
 | Miniatures Gallery | 9 | Theme grid, detail pages, carousel, navigation |
-| Error Pages | 4 | 404 page, navigation links |
+| Error Pages | 7 | 404 page, navigation links |
 | **TOTAL** | **185 steps** | **17 comprehensive test suites** |
 
 ## Test Coverage
@@ -379,7 +378,6 @@ Test files are located in `test-files/`:
 
 - `test-image.jpg` - Used for theme cover images and project image uploads
 - `test-avatar.jpg` - Used for profile avatar upload testing
-- `test-resume.pdf` - Used for profile resume upload testing
 
 ## Notes
 
