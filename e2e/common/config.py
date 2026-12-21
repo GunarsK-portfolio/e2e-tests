@@ -11,7 +11,7 @@ from typing import Any
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent.parent
 
-# Bounded wait (ms) for helpers that swallow their timeout
+# Longest wait (ms) for helpers that swallow their timeout
 SPINNER_WAIT_MS = 10000
 
 
@@ -65,6 +65,7 @@ def get_config() -> dict[str, Any]:
 
     admin_web_url = value("TEST_ADMIN_WEB_URL", "http://localhost:81")
     public_web_url = value("TEST_PUBLIC_WEB_URL", "http://localhost:80")
+    timeout = _parse_int(value("TEST_TIMEOUT"), 30000)
 
     return {
         # Authentication - Admin user
@@ -88,7 +89,9 @@ def get_config() -> dict[str, Any]:
         # Results dir, relative to the repo; empty falls back to test-results
         "results_dir": str(PROJECT_DIR / (value("TEST_RESULTS_DIR") or "test-results")),
         "slow_mo": _parse_int(value("TEST_SLOW_MO"), 0),
-        "timeout": _parse_int(value("TEST_TIMEOUT"), 30000),
+        "timeout": timeout,
+        # Playwright reads a timeout of 0 as no limit, so only a positive one shortens the wait
+        "spinner_wait": min(SPINNER_WAIT_MS, timeout) if timeout > 0 else SPINNER_WAIT_MS,
         "cpu_throttle": _parse_int(value("TEST_CPU_THROTTLE"), 1),
         # Browser options
         "ignore_https_errors": _parse_bool(value("TEST_IGNORE_HTTPS_ERRORS") or "false"),

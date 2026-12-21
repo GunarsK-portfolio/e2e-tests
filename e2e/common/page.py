@@ -7,7 +7,7 @@ from playwright.sync_api import Browser, BrowserContext, Locator, Page, Route
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
-from e2e.common.config import SPINNER_WAIT_MS, get_config
+from e2e.common.config import get_config
 from e2e.common.results import screenshots_dir
 from e2e.common.selectors import (
     BACK_LINK,
@@ -98,7 +98,7 @@ def take_screenshot(page: Page, name: str) -> str:
 def wait_for_spinner_gone(page: Page) -> None:
     """Wait for the page's spinners to go; bounded and silent: the next check carries the wait."""
     try:
-        page.locator(SPINNER).first.wait_for(state="hidden", timeout=SPINNER_WAIT_MS)
+        page.locator(SPINNER).first.wait_for(state="hidden", timeout=get_config()["spinner_wait"])
     except PlaywrightTimeoutError:
         pass
 
