@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""
-Portfolio E2E Test Suite Runner
-
-Discovers every e2e/**/test_*.py and runs each in its own process. Every run
-shuffles the order; --seed replays one. Per-test results (status, duration,
-failure reason) are written to test-results/report.json.
-"""
+"""Runs every e2e/**/test_*.py in its own process, in a shuffled order, into report.json."""
 
 import argparse
 import contextlib
@@ -24,24 +18,32 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from e2e.common.config import PROJECT_DIR
-from e2e.common.results import logs_dir, record_key, report_path
+from e2e.common.config import PROJECT_DIR, utf8_stdout
+from e2e.common.results import logs_dir, record_key, records_dir, report_path, run_dirs
 
 DEFAULT_TIMEOUT = 300
-# The tests share the seeded admin and demo accounts and one saved session
-DEFAULT_WORKERS = 1
+DEFAULT_WORKERS = 8
+# A test slower than this many seconds is named in the summary
+SLOW_TEST_S = 10
+# The details a test's own record adds to its result
+RECORD_KEYS = ("error", "traceback", "screenshots", "cleanup_errors")
+TESTS_DIR = PROJECT_DIR / "e2e"
 # Running tests; each has its own session on POSIX, so Ctrl+C never reaches them
-LIVE_PROCS: set["subprocess.Popen[str]"] = set()
+LIVE_PROCS: set[subprocess.Popen[str]] = set()
 # Set on Ctrl+C under LIVE_LOCK, so a test a worker starts meanwhile is killed too
 STOPPING = threading.Event()
 LIVE_LOCK = threading.Lock()
 
 
-def terminate_tree(proc: "subprocess.Popen[str]") -> None:
-    """Kill a test and the browsers it spawned.
+def banner(title: str) -> None:
+    """Print a title between two rules; flushed, so a test's own output never precedes it."""
+    print("\n" + "=" * 70)
+    print(title)
+    print("=" * 70, flush=True)
 
-    Killing the Python child alone leaves Chromium and its node driver running.
-    """
+
+def terminate_tree(proc: subprocess.Popen[str]) -> None:
+    """Kill a test and the Chromium and node driver it spawned, which outlive the Python child."""
     if sys.platform == "win32":
         subprocess.run(
             ["taskkill", "/F", "/T", "/PID", str(proc.pid)], check=False, capture_output=True
@@ -56,13 +58,13 @@ def terminate_tree(proc: "subprocess.Popen[str]") -> None:
 class TestRunner:
     """Discovers, runs and reports the portfolio E2E suite"""
 
-    def __init__(self, timeout: int, workers: int, max_failures: int) -> None:
+    def __init__(self, targets: list[Path], timeout: int, workers: int, max_failures: int) -> None:
+        self.targets = targets
         self.timeout = timeout
         self.workers = workers
         self.max_failures = max_failures
         self.failed: list[str] = []
         self.results: list[dict[str, Any]] = []
-        self.start_time = datetime.now(timezone.utc)
 
     @property
     def stream(self) -> bool:
@@ -70,8 +72,11 @@ class TestRunner:
         return self.workers == 1
 
     def discover(self) -> list[Path]:
-        """Every test script under e2e/, ordered by path."""
-        return sorted((PROJECT_DIR / "e2e").rglob("test_*.py"))
+        """Every test script among the chosen files and folders, ordered by path."""
+        found: set[Path] = set()
+        for target in self.targets:
+            found.update([target] if target.is_file() else target.rglob("test_*.py"))
+        return sorted(found)
 
     @staticmethod
     def test_id(path: Path) -> str:
@@ -95,6 +100,15 @@ class TestRunner:
         failed = [r for r in self.results if not r["success"] and not r.get("not_run")]
         return passed, failed, not_run
 
+    def read_harness_record(self, path: Path) -> dict[str, Any]:
+        """The record the test wrote about itself; empty if it died before writing one."""
+        record_path = records_dir() / f"{record_key(path)}.json"
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            return record if isinstance(record, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
     def run_gated(self, path: Path) -> dict[str, Any]:
         """Run one test unless the failure cap was reached; count its failure."""
         if self.max_failures and len(self.failed) >= self.max_failures:
@@ -113,15 +127,14 @@ class TestRunner:
         test_id = self.test_id(path)
         env = os.environ.copy()
         env["PYTHONPATH"] = str(PROJECT_DIR)
+        # A failure's message quotes page text, which the Windows code page cannot always decode
+        env["PYTHONIOENCODING"] = "utf-8"
         started = time.monotonic()
         result = {**self.base_result(path), "returncode": -1}
         output = ""
 
         if self.stream:
-            print("\n" + "=" * 70)
-            print(f"Running: {test_id}")
-            # Flush before the test writes to the same stdout, or a redirected log reorders
-            print("=" * 70, flush=True)
+            banner(f"Running: {test_id}")
 
         pipe = None if self.stream else subprocess.PIPE
         try:
@@ -130,7 +143,8 @@ class TestRunner:
                 cwd=str(PROJECT_DIR),
                 stdout=pipe,
                 stderr=subprocess.STDOUT if pipe else None,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 env=env,
                 # Own process group on POSIX
                 start_new_session=sys.platform != "win32",
@@ -163,7 +177,11 @@ class TestRunner:
         return result
 
     def attach_details(self, result: dict[str, Any], path: Path, output: str) -> None:
-        """Give a failure its reason and save the test's captured log."""
+        """Fold the test's own record and captured log into its result."""
+        harness = self.read_harness_record(path)
+        for key in RECORD_KEYS:
+            if key in harness and key not in result:
+                result[key] = harness[key]
         if not result["success"] and "error" not in result:
             result["error"] = f"Exit code: {result['returncode']}"
 
@@ -190,17 +208,16 @@ class TestRunner:
         """Run the whole suite. Returns whether every test passed."""
         tests = self.discover()
         if not tests:
-            print("[ERROR] No test files found under e2e/")
+            print("[ERROR] No test files found")
             return False
         random.Random(shuffle_seed).shuffle(tests)
 
-        shutil.rmtree(logs_dir(), ignore_errors=True)
-        self.start_time = datetime.now(timezone.utc)
+        for stale in run_dirs():
+            shutil.rmtree(stale, ignore_errors=True)
+        started = datetime.now(timezone.utc)
 
-        print("\n" + "=" * 70)
-        print("PORTFOLIO E2E TEST SUITE")
-        print("=" * 70)
-        print(f"Starting test run at: {self.start_time.strftime('%Y-%m-%d %H:%M:%S')}")
+        banner("PORTFOLIO E2E TEST SUITE")
+        print(f"Starting test run at: {started.strftime('%Y-%m-%d %H:%M:%S')}")
         print(f"Total tests: {len(tests)}")
         print(f"Workers: {self.workers} | Per-test timeout: {self.timeout}s")
         cap = self.max_failures or "off"
@@ -220,16 +237,16 @@ class TestRunner:
                 raise
 
         finished = datetime.now(timezone.utc)
-        self.write_report(shuffle_seed, finished)
-        return self.print_summary(finished)
+        self.write_report(shuffle_seed, started, finished)
+        return self.print_summary(started, finished)
 
-    def write_report(self, shuffle_seed: int, finished: datetime) -> Path:
-        """Write the machine-readable run report and return its path."""
+    def write_report(self, shuffle_seed: int, started: datetime, finished: datetime) -> None:
+        """Write the machine-readable run report."""
         passed, failed, not_run = self.split_results()
         report = {
-            "started_at": self.start_time.isoformat(),
+            "started_at": started.isoformat(),
             "finished_at": finished.isoformat(),
-            "duration_s": round((finished - self.start_time).total_seconds(), 2),
+            "duration_s": round((finished - started).total_seconds(), 2),
             "workers": self.workers,
             "timeout_s": self.timeout,
             "shuffle_seed": shuffle_seed,
@@ -243,16 +260,13 @@ class TestRunner:
         path = report_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-        return path
 
-    def print_summary(self, finished: datetime) -> bool:
+    def print_summary(self, started: datetime, finished: datetime) -> bool:
         """Print the run summary. Returns whether every test passed."""
-        duration = (finished - self.start_time).total_seconds()
+        duration = (finished - started).total_seconds()
         passed, failed, not_run = self.split_results()
 
-        print("\n" + "=" * 70)
-        print("PORTFOLIO E2E TEST SUITE SUMMARY")
-        print("=" * 70)
+        banner("PORTFOLIO E2E TEST SUITE SUMMARY")
         print(f"\nTotal Tests: {len(self.results)}")
         print(f"Passed: {len(passed)}")
         print(f"Failed: {len(failed)}")
@@ -263,6 +277,8 @@ class TestRunner:
             print("\nFailed Tests:")
             for result in failed:
                 print(f"  - {result['id']} ({result['duration_s']}s): {result['error']}")
+                for shot in result.get("screenshots", []):
+                    print(f"      screenshot: {shot}")
 
         if not_run:
             print(f"\nNot Run (stopped after {self.max_failures} failures):")
@@ -273,6 +289,11 @@ class TestRunner:
         for result in passed:
             print(f"  - {result['id']} ({result['duration_s']}s)")
 
+        slow = [r for r in self.results if r.get("duration_s", 0) > SLOW_TEST_S]
+        if slow:
+            names = ", ".join(f"{r['id']} ({r['duration_s']}s)" for r in slow)
+            print(f"\nOver {SLOW_TEST_S} seconds: {names}")
+
         print(f"\nReport: {report_path()}")
         print("=" * 70)
 
@@ -282,6 +303,13 @@ class TestRunner:
 def parse_args() -> argparse.Namespace:
     """Parse and validate command line arguments"""
     parser = argparse.ArgumentParser(description="Run portfolio E2E tests")
+    parser.add_argument(
+        "paths",
+        nargs="*",
+        type=Path,
+        default=[TESTS_DIR],
+        help="Test files or folders to run (default: all of e2e/)",
+    )
     parser.add_argument("--no-confirm", action="store_true", help="Skip confirmation prompt")
     parser.add_argument("--seed", type=int, help="Replay the shuffled order of this seed")
     parser.add_argument(
@@ -304,6 +332,11 @@ def parse_args() -> argparse.Namespace:
     )
 
     args = parser.parse_args()
+    args.paths = [path.resolve() for path in args.paths]
+    for path in args.paths:
+        is_test = path.is_dir() or (path.is_file() and path.match("test_*.py"))
+        if not (is_test and path.is_relative_to(TESTS_DIR)):
+            parser.error(f"Not a test file or folder of e2e/: {path}")
     if args.workers < 1:
         parser.error("--workers must be at least 1")
     if args.timeout < 1:
@@ -315,14 +348,13 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     """Main entry point"""
+    utf8_stdout()
     args = parse_args()
 
     seed = random.randrange(2**32) if args.seed is None else args.seed
 
     if not args.no_confirm and sys.stdin.isatty():
-        print("\n" + "=" * 70)
-        print("PORTFOLIO E2E TEST SUITE")
-        print("=" * 70)
+        banner("PORTFOLIO E2E TEST SUITE")
         print("\nThis will run the portfolio E2E tests.")
         print("Requires the infrastructure stack running.")
         print("\nPress Enter to continue or Ctrl+C to cancel...")
@@ -332,7 +364,12 @@ def main() -> int:
             print("\n\nTest run cancelled.")
             return 1
 
-    runner = TestRunner(timeout=args.timeout, workers=args.workers, max_failures=args.max_failures)
+    runner = TestRunner(
+        targets=args.paths,
+        timeout=args.timeout,
+        workers=args.workers,
+        max_failures=args.max_failures,
+    )
     return 0 if runner.run(seed) else 1
 
 

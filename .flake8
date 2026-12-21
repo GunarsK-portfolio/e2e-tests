@@ -9,7 +9,4 @@ exclude =
     .eggs,
     *.egg,
     build,
-    dist,
-    .auth
-per-file-ignores =
-    __init__.py:F401
+    dist

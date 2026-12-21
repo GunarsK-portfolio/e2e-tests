@@ -1,123 +1,95 @@
-"""
-Configuration manager for E2E tests
-Loads settings from .env file and environment variables
-"""
+"""The run's settings, from the environment, then .env, then defaults."""
 
+import functools
+import io
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent.parent
 
+# Bounded wait (ms) for helpers that swallow their timeout
+SPINNER_WAIT_MS = 10000
 
-class TestConfig:
-    """Manages test configuration from .env file and environment variables"""
 
-    def __init__(self):
-        self.config = self._load_config()
+def _load_env_file() -> dict[str, str]:
+    """Load variables from the repo's .env file"""
+    env_file = PROJECT_DIR / ".env"
+    env_vars = {}
 
-    def _load_env_file(self) -> Dict[str, str]:
-        """Load variables from .env file"""
-        env_file = PROJECT_DIR / ".env"
-        env_vars = {}
+    if env_file.exists():
+        try:
+            with open(env_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        key, value = line.split("=", 1)
+                        # Strip an inline comment preceded by whitespace; a URL keeps its fragment
+                        value = re.sub(r"\s+#.*$", "", value)
+                        env_vars[key.strip()] = value.strip().strip("\"'")
+        except Exception as e:
+            print(f"[WARN] Could not read .env file: {e}")
 
-        if env_file.exists():
-            try:
-                with open(env_file, "r", encoding="utf-8") as f:
-                    for line in f:
-                        line = line.strip()
-                        if line and not line.startswith("#") and "=" in line:
-                            key, value = line.split("=", 1)
-                            # Strip inline comments - only if # is preceded by whitespace
-                            # This preserves URLs with hash fragments
-                            value = re.sub(r"\s+#.*$", "", value)
-                            env_vars[key.strip()] = value.strip().strip("\"'")
-            except Exception as e:
-                print(f"[WARN] Could not read .env file: {e}")
+    return env_vars
 
-        return env_vars
 
-    def _get_value(
-        self, key: str, default: Any = None, env_vars: Optional[Dict[str, str]] = None
-    ) -> Any:
-        """Get value from environment or .env file, with fallback to default"""
-        # Priority: environment variable > .env file > default
-        value = os.getenv(key)
-        if value is not None:
-            return value
-
-        if env_vars and key in env_vars:
-            return env_vars[key]
-
+def _parse_int(value: str | None, default: int) -> int:
+    """Parse an integer, returning default when unset or malformed"""
+    try:
+        return int(value or default)
+    except ValueError:
         return default
 
-    def _parse_bool(self, value: Any) -> bool:
-        """Parse boolean from string"""
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, str):
-            return value.lower() in ("true", "1", "yes", "on")
-        return bool(value)
 
-    def _load_config(self) -> Dict[str, Any]:
-        """Load all configuration"""
-        env_vars = self._load_env_file()
-
-        return {
-            # Authentication - Admin user
-            "admin_username": self._get_value("TEST_ADMIN_USERNAME", env_vars=env_vars),
-            "admin_password": self._get_value("TEST_ADMIN_PASSWORD", env_vars=env_vars),
-            # Authentication - Demo user (read-only)
-            "demo_username": self._get_value("TEST_DEMO_USERNAME", "demo", env_vars),
-            "demo_password": self._get_value("TEST_DEMO_PASSWORD", "demo123", env_vars),
-            # URLs
-            "admin_web_url": self._get_value("TEST_ADMIN_WEB_URL", "http://localhost:81", env_vars),
-            "public_web_url": self._get_value(
-                "TEST_PUBLIC_WEB_URL", "http://localhost:80", env_vars
-            ),
-            # Test behavior
-            "headless": self._parse_bool(self._get_value("TEST_HEADLESS", "false", env_vars)),
-            # An empty value means the system temp directory
-            "screenshot_dir": self._get_value("TEST_SCREENSHOT_DIR", env_vars=env_vars)
-            or tempfile.gettempdir(),
-            # Results dir, relative to the repo; empty falls back to test-results
-            "results_dir": str(
-                PROJECT_DIR
-                / (self._get_value("TEST_RESULTS_DIR", env_vars=env_vars) or "test-results")
-            ),
-            # Browser options
-            "ignore_https_errors": self._parse_bool(
-                self._get_value("TEST_IGNORE_HTTPS_ERRORS", "false", env_vars)
-            ),
-        }
-
-    def get(self, key: str, default: Any = None) -> Any:
-        """Get configuration value"""
-        return self.config.get(key, default)
-
-    def __getitem__(self, key: str) -> Any:
-        """Allow dict-like access"""
-        return self.config[key]
-
-    def __str__(self) -> str:
-        """String representation (with passwords masked)"""
-        safe_config = self.config.copy()
-        if "admin_password" in safe_config:
-            safe_config["admin_password"] = "***"
-        if "demo_password" in safe_config:
-            safe_config["demo_password"] = "***"
-        return str(safe_config)
+def _parse_bool(value: str) -> bool:
+    """Parse a boolean setting"""
+    return value.lower() in ("true", "1", "yes", "on")
 
 
-# Global config instance
-_config = None
+def utf8_stdout() -> None:
+    """Print UTF-8 whatever the code page: a failure's message quotes page text."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
-def get_config() -> TestConfig:
-    """Get global config instance (singleton)"""
-    global _config
-    if _config is None:
-        _config = TestConfig()
-    return _config
+@functools.cache
+def get_config() -> dict[str, Any]:
+    """The run's settings: environment first, then .env, then defaults (loaded once)"""
+    env_vars = _load_env_file()
+
+    def value(key: str, default: str | None = None) -> str | None:
+        return os.getenv(key, env_vars.get(key, default))
+
+    admin_web_url = value("TEST_ADMIN_WEB_URL", "http://localhost:81")
+    public_web_url = value("TEST_PUBLIC_WEB_URL", "http://localhost:80")
+
+    return {
+        # Authentication - Admin user
+        "admin_username": value("TEST_ADMIN_USERNAME"),
+        "admin_password": value("TEST_ADMIN_PASSWORD"),
+        # Authentication - Demo user (read-only)
+        "demo_username": value("TEST_DEMO_USERNAME", "demo"),
+        "demo_password": value("TEST_DEMO_PASSWORD", "demo123"),
+        # URLs
+        "admin_web_url": admin_web_url,
+        "public_web_url": public_web_url,
+        # APIs; an empty value means the path behind its site
+        "auth_url": value("TEST_AUTH_URL") or f"{admin_web_url}/auth/v1",
+        "admin_api_url": value("TEST_ADMIN_API_URL") or f"{admin_web_url}/admin-api/v1",
+        "messaging_api_url": value("TEST_MESSAGING_API_URL") or f"{admin_web_url}/messaging-api/v1",
+        "message_api_url": value("TEST_MESSAGE_API_URL") or f"{public_web_url}/message/v1",
+        # Test behavior
+        "headless": _parse_bool(value("TEST_HEADLESS") or "false"),
+        # An empty value means the system temp directory
+        "screenshot_dir": value("TEST_SCREENSHOT_DIR") or tempfile.gettempdir(),
+        # Results dir, relative to the repo; empty falls back to test-results
+        "results_dir": str(PROJECT_DIR / (value("TEST_RESULTS_DIR") or "test-results")),
+        "slow_mo": _parse_int(value("TEST_SLOW_MO"), 0),
+        "timeout": _parse_int(value("TEST_TIMEOUT"), 30000),
+        "cpu_throttle": _parse_int(value("TEST_CPU_THROTTLE"), 1),
+        # Browser options
+        "ignore_https_errors": _parse_bool(value("TEST_IGNORE_HTTPS_ERRORS") or "false"),
+    }

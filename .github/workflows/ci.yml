@@ -35,19 +35,19 @@ jobs:
           pip install -r requirements.txt
 
       - name: Check formatting with black
-        run: black --check --diff .
+        run: python -m black --check --diff .
 
       - name: Check import sorting with isort
-        run: isort --check-only --diff .
+        run: python -m isort --check-only --diff .
 
       - name: Lint with flake8
-        run: flake8 .
+        run: python -m flake8 .
 
       - name: Run pylint
         run: python -m pylint e2e/ run_tests.py
 
       - name: Run mypy
-        run: python -m mypy e2e/common e2e/auth run_tests.py
+        run: python -m mypy e2e run_tests.py
 
   repo-checks:
     name: Repo checks

@@ -42,10 +42,16 @@ docker compose up -d
 ### Testing
 
 ```bash
-# Full suite: every e2e/**/test_*.py, in a shuffled order
+# Full suite: every e2e/**/test_*.py, in a shuffled order, 8 tests at once
 task test                         # Browser visible
 task test:headless                # Headless mode
+task test:sequential              # Headless, one test at a time
 task test:interactive             # With a confirmation prompt
+task test:headless -- --workers 4 # Runner options go after --
+
+# One app's tests
+task test:public                  # Public-web
+task test:admin                   # Admin-web
 
 # Admin-web tests (require authentication)
 task test:admin:auth              # Authentication flow
@@ -58,12 +64,15 @@ task test:admin:projects          # Portfolio Projects CRUD
 task test:admin:paints            # Miniatures Paints CRUD
 task test:admin:themes            # Miniatures Themes CRUD
 task test:admin:miniatures        # Miniatures Projects CRUD
-task test:admin:messaging         # Messaging CRUD
+task test:admin:messaging         # Contact messages
+task test:admin:recipients        # Recipients CRUD
 task test:admin:rbac              # All RBAC tests (admin + demo user)
 task test:admin:rbac:admin        # RBAC admin walkthrough
 task test:admin:rbac:demo         # RBAC demo user restrictions
 
 # Public-web tests (no authentication required)
+task test:public:resume           # Resume page
+task test:public:shell            # Site shell
 task test:public:projects         # Projects page
 task test:public:contact          # Contact form
 task test:public:gallery          # Miniatures gallery
@@ -85,7 +94,7 @@ task ci:fix                       # Auto-fix formatting and Markdown
 task setup                        # Install dependencies
 task setup:env                    # Create .env
 task check:env                    # Verify configuration
-task clean                        # Clean screenshots, reports and the saved session
+task clean                        # Clean screenshots and reports
 task list                         # List all test suites
 ```
 
@@ -94,157 +103,129 @@ task list                         # List all test suites
 ```bash
 python run_tests.py --no-confirm --seed 1234      # Replay one shuffled order
 python run_tests.py --no-confirm --max-failures 3 # Stop after 3 failures
-python run_tests.py --no-confirm --workers 2      # 2 tests at once (default 1)
+python run_tests.py --no-confirm --workers 2      # 2 tests at once (default 8)
+python run_tests.py --no-confirm e2e/public-web   # Only these files or folders
 ```
 
-The runner writes `test-results/report.json`. With more than one worker it also
-keeps each test's output in `test-results/logs/`.
+The runner writes `test-results/report.json`, folding in the record a failed test
+writes about itself in `test-results/records/`. With more than one worker it also
+keeps each test's output in `test-results/logs/`. Its summary names every test
+that took over 10 seconds.
 
 ## Test Suites
 
-### Admin-Web Tests (13 suites)
+An admin list test follows one path: an empty form is refused, the row is
+created, found, edited, found again after a reload, deleted, and gone.
+
+### Admin-Web Tests (14 suites)
 
 - **Authentication Flow**:
-  - Login/logout functionality
-  - Invalid credentials handling
-  - Session persistence (reload and new tab)
-  - Protected route access control
-  - Re-login after logout
+  - A signed-out visit redirects to the login form
+  - A wrong password is refused with its error
+  - Sign-in through the form, then logout
+  - Logout ends only its own session
 
 - **Dashboard Navigation**:
-  - Dashboard layout verification
-  - Navigation to all feature pages (including Messaging)
-  - Root URL redirect testing
+  - The site root redirects to the dashboard
+  - Every dashboard card and sidebar item leads to its screen
 
 - **Profile**:
-  - Basic information and contact info updates
-  - Avatar upload with image cropper
-  - Avatar deletion
-  - Form validation
-  - Data persistence testing
+  - An empty name is refused; Reset drops unsaved changes
+  - Bio, specialty and interests saved and kept after a reload
+  - Avatar upload through the cropper, and removal
+  - The original profile is restored afterwards
 
 - **Work Experience**:
-  - Full CRUD operations
-  - Date range handling (start/end dates)
-  - "Currently working here" toggle
-  - Search and filtering
-  - Form validation
-  - Data persistence testing
+  - The list path
+  - Period and Past/Current status in the row
+  - "Currently working here" locks the end date
 
 - **Skills**:
-  - Dual-tab CRUD (Skills + Skill Types)
-  - Skill type association
-  - Form validation
-  - Search functionality
-  - Display order management
-  - Data persistence testing
+  - The list path for skill types, then for skills
+  - A skill picks its type by label
+  - Visible switch
 
 - **Certifications**:
-  - Full CRUD with date validation
-  - Credential ID and URL management
-  - Status calculation (Valid/Expired/No Expiry)
-  - Date validation (expiry must be after issue)
-  - Multi-field search
-  - Data persistence testing
+  - The list path
+  - An expiry before the issue date is refused
+  - Valid and Expired status, the Verify link
 
 - **Portfolio Projects**:
-  - Full CRUD operations
-  - Category selection and ongoing project toggle
-  - GitHub and Live Demo URL validation
-  - Timeline management (start/end dates)
-  - Search functionality
-  - Data persistence testing
+  - The list path
+  - The slug fills from the title, stays on rename, is refused when taken
+  - Category, rich-text long description, image upload
+  - Ongoing locks the end date
 
 - **Miniatures - Themes**:
-  - Full CRUD operations
-  - Cover image upload and removal
-  - Display order management
-  - Search by name and description
-  - Data persistence testing
+  - The list path
+  - Cover image through the cropper, removed and replaced
+  - Search by description
 
 - **Miniatures - Paints**:
-  - Full CRUD operations
-  - Color picker for hex values
-  - Paint type and manufacturer management
-  - Search by name and manufacturer
-  - Data persistence testing
+  - The list path
+  - Paint type, colour picker, the row's colour swatch
 
 - **Miniatures - Projects**:
-  - Full CRUD operations
-  - Theme association and project details
-  - Multiple image uploads (up to 3)
-  - Scale, manufacturer, difficulty tracking
-  - Time spent and completion date management
-  - Search by title and manufacturer
-  - Data persistence testing
+  - Its theme and paint are set up through the API
+  - The list path, with a technique, a paint and two photos
+  - Its public page: facts, photo gallery, the paint swatch by keyboard
 
-- **Messaging**:
-  - Recipients CRUD (create, edit, delete)
-  - Email and name validation
-  - Active/Inactive status toggle
-  - Messages read-only viewing
-  - Message details modal
-  - Search by email, name, subject
-  - Data persistence testing
+- **Messaging - Messages**:
+  - A message sent through the public contact API is found by its subject
+  - Its details modal
+
+- **Messaging - Recipients**:
+  - The list path
+  - A malformed email is refused
+  - Active switch
 
 - **RBAC - Admin Walkthrough**:
-  - Full admin permissions verification
-  - All sidebar navigation items accessible
-  - CRUD operations on all resources
-  - Avatar upload permission
-  - Delete operations confirmation
-  - Permission indicators in UI
+  - Every sidebar item and dashboard card
+  - Every list offers Add, Edit and Delete
+  - The profile is editable
 
 - **RBAC - Demo User Restrictions**:
-  - Limited sidebar navigation (hidden items)
-  - Read-only access to permitted resources
-  - View button instead of Edit for read-only
-  - Hidden Add/Delete buttons
-  - Hidden file upload sections
-  - Modal opens in view-only mode (no Save button)
-  - Blocked navigation to restricted pages
-  - Permission-based UI element visibility
+  - No Messaging in the sidebar or on the dashboard
+  - Every list is read-only: no Add, View instead of Edit and Delete
+  - The profile is read-only
+  - `/messaging` lands on the 403 page
+  - The APIs refuse messaging reads and content writes
 
-### Public-Web Tests (4 suites)
+### Public-Web Tests (6 suites)
+
+- **Resume**:
+  - Sections in order, years of experience
+  - A project link opens its page by slug
+  - Save as PDF; `/` shows the resume
+
+- **Site Shell**:
+  - Skip link
+  - Header links and the current page
+  - The theme choice survives a reload
+  - The phone menu by tap and by keyboard
 
 - **Projects Page**:
-  - Featured Projects section on home
-  - View All Projects button navigation
-  - Projects page header and grid
-  - Featured tags on projects
-  - Project detail navigation
-  - Navigation menu Projects link
-
-- **Contact Form**:
-  - Form field validation
-  - Required field checks
-  - Email format validation
-  - Successful form submission
-  - Error handling
+  - The list, a project by its slug, the back link
+  - An unknown slug shows the 404 page
 
 - **Miniatures Gallery**:
-  - Theme grid display
-  - Theme detail navigation
-  - Miniature detail pages
-  - Image carousel/gallery
-  - Paint colors section
-  - Techniques section
-  - Back navigation
+  - Themes, a theme's miniatures, a miniature's details
+  - The back link
+
+- **Contact Form**:
+  - An empty form flags every field
+  - A subject over the limit is refused
+  - A message is sent, confirmed, and the form cleared
 
 - **Error Pages**:
-  - 404 Not Found page
-  - Navigation back to home
-  - Contact link functionality
+  - The 404 page leads home; the 403 page
+  - A failed load is shown in place, and Try again loads the list
 
 ## Authentication
 
-Admin tests use a multi-strategy auth system:
-
-1. **Saved Context** (fastest) - Reuses browser session from previous run
-2. **Credentials** - Auto-login from `.env`
-3. **Manual** - Prompts for manual login if needed
-
-After first login, context is saved for instant authentication.
+Each admin test signs in through the auth API on its own browser context, as the
+seeded `admin` or `demo` account from `.env`. No session is saved or shared between
+tests. Only the authentication flow test goes through the login form.
 
 ## Configuration
 
@@ -285,9 +266,8 @@ All code passes with **pylint 10.00/10**:
 **Authentication fails:**
 
 ```bash
-task clean                        # Clear saved context
 task check:env                    # Verify config
-task test:admin:auth              # Re-authenticate
+task test:admin:auth              # The sign-in on its own
 ```
 
 **Services not running:**
@@ -300,24 +280,40 @@ docker compose up -d              # Start services
 
 ## Development
 
+Everything tests share lives in `e2e/common/`: every CSS selector in
+`selectors.py`, lookups and navigation in `page.py`, checks in `checks.py`, form
+controls in `forms.py`, dialogs, pickers and rows in `widgets.py`, API calls and
+the admin list path in `domain.py`, sign-ins, seed rows and screens in
+`fixtures.py`. A check built on widget, list or screen helpers sits beside them.
+A test composes these helpers: it holds no selector, no `expect` and no sleep. A
+check is the wait.
+
 Add new test:
 
 ```python
-from e2e.auth.auth_manager import AuthManager
-from e2e.common.config import get_config
-from playwright.sync_api import sync_playwright
+from e2e.common.checks import verify_visible
+from e2e.common.harness import launched_test, run_test
+from e2e.common.page import heading, open_page
+
 
 def test_new_feature():
-    with sync_playwright() as p:
-        auth_manager = AuthManager()
-        browser = p.chromium.launch(headless=config["headless"])
-        page, context = auth_manager.authenticate(browser, strategy='auto')
+    """Test the new feature page"""
+    with launched_test(
+        "NEW FEATURE E2E TEST", "admin-web", signed_in_as="admin"
+    ) as s:
+        # Step 1: The page opens
+        print("1. Opening the page...")
+        open_page(s.page, s.base_url, "/new-feature")
+        verify_visible(heading(s.page, 1, "New Feature"))
 
-        # Test logic here
 
-        context.close()
-        browser.close()
+if __name__ == "__main__":
+    run_test(test_new_feature)
 ```
+
+A test sets up and cleans up through the API (`domain.py`) and drives only its
+subject through the UI. A cleanup registered with `s.on_cleanup` always runs, and
+a failing cleanup fails the test.
 
 Add task to `Taskfile.yml`:
 
@@ -336,55 +332,36 @@ no change.
 | Test Suite | Steps | Coverage |
 | ---------- | ----- | -------- |
 | **Admin-Web Tests** | | |
-| Authentication Flow | 11 | Login, logout, session management, protected routes |
-| Dashboard Navigation | 10 | Page navigation, routing, layout verification |
-| Profile Management | 11 | CRUD, avatar upload and deletion |
-| Work Experience CRUD | 13 | CRUD, date handling, search |
-| Skills CRUD | 19 | Dual-tab CRUD, skill types, associations |
-| Certifications CRUD | 11 | CRUD, date validation, credential URLs, status |
-| Portfolio Projects CRUD | 13 | CRUD, URL validation, categories, ongoing toggle |
-| Miniatures Themes CRUD | 9 | CRUD, image upload/removal, search |
-| Miniatures Paints CRUD | 9 | CRUD, color picker, manufacturer search |
-| Miniatures Projects CRUD | 9 | CRUD, multi-image upload, theme association |
-| Messaging CRUD | 15 | Recipients CRUD, messages viewing, search |
-| RBAC Admin Walkthrough | 11 | Full permissions, all resources, avatar upload |
-| RBAC Demo User | 11 | Read-only access, hidden actions, view-only modals |
+| Authentication Flow | 6 | Redirect, refused and accepted sign-in, logout, sessions |
+| Dashboard Navigation | 3 | Root redirect, cards, sidebar |
+| Profile Management | 7 | Validation, reset, save, avatar upload and removal |
+| Work Experience CRUD | 4 | List path, period, current job |
+| Skills CRUD | 5 | List path for types and skills, type by label |
+| Certifications CRUD | 4 | List path, date validation, status |
+| Portfolio Projects CRUD | 4 | List path, slug, image, rich text, ongoing |
+| Miniatures Themes CRUD | 4 | List path, cover cropper, search |
+| Miniatures Paints CRUD | 4 | List path, colour picker |
+| Miniatures Projects CRUD | 5 | List path, photos, public page |
+| Contact Messages | 3 | Message found by subject, details modal |
+| Recipients CRUD | 4 | List path, email validation, active switch |
+| RBAC Admin Walkthrough | 3 | Every screen and list editable |
+| RBAC Demo User | 5 | Read-only lists, no messaging, API refusals |
 | **Public-Web Tests** | | |
-| Projects Page | 8 | Featured section, View All, grid, detail navigation |
-| Contact Form | 9 | Form validation, submission, error handling |
-| Miniatures Gallery | 9 | Theme grid, detail pages, carousel, navigation |
-| Error Pages | 7 | 404 page, navigation links |
-| **TOTAL** | **185 steps** | **17 comprehensive test suites** |
-
-## Test Coverage
-
-The test suites provide comprehensive coverage of the portfolio application:
-
-- **Admin-Web**: Full CRUD lifecycle testing for all management views with form
-  validation, error handling, and file uploads
-- **Public-Web**: User journey testing including projects navigation, contact form
-  validation/submission, miniatures gallery navigation, and error page handling
-- **Authentication**: Complete auth flow from login through session management to
-  logout with persistence verification
-- **RBAC**: Role-based access control testing for admin (full permissions) and demo
-  user (read-only restrictions with hidden UI elements)
-
-All critical user paths are covered with step-by-step verification and automated
-screenshot capture for visual regression documentation.
-
-## Test Assets
-
-Test files are located in `test-files/`:
-
-- `test-image.jpg` - Used for theme cover images and project image uploads
-- `test-avatar.jpg` - Used for profile avatar upload testing
+| Resume | 4 | Sections, years, project link, root alias |
+| Site Shell | 5 | Skip link, header, theme, phone menu |
+| Projects Page | 4 | List, detail by slug, back link, 404 |
+| Miniatures Gallery | 4 | Themes, theme, miniature, back link |
+| Contact Form | 3 | Validation, length limit, submission |
+| Error Pages | 4 | 404, 403, failed load and retry |
+| **TOTAL** | **85 steps** | **20 test suites** |
 
 ## Notes
 
 - Tests run with browser visible by default
-- Screenshots saved to `e2e-screenshots/` in the system temp directory
-  (configurable via TEST_SCREENSHOT_DIR)
-- All tests are independent and run in a shuffled order
-- Test data uses timestamps for uniqueness
-- Profile test restores original data after execution
-- Helper-based pattern eliminates raw HTML selectors for better maintainability
+- A failing test saves a screenshot of each of its pages to `e2e-screenshots/`
+  in the system temp directory (configurable via TEST_SCREENSHOT_DIR)
+- All tests are independent and run side by side in a shuffled order
+- Test data names end in eight random hex digits
+- Tests read the seeded rows and never change them; the profile test restores
+  the profile it changes
+- The test browser runs with transitions and animations off
