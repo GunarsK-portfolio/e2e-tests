@@ -1,320 +1,94 @@
 #!/usr/bin/env python3
 """
-E2E test for Profile page
-Tests: Form validation, Update profile, Avatar upload/delete, Data persistence
+E2E test for the profile page, the one test that changes shared data
+
+Matches: Profile.vue (Full Name rule, Specialty, Interests, Bio, Save Changes, Reset,
+           Avatar card: ImageUpload, ImageFile with Remove Avatar)
+         ImageCropperModal.vue (Crop Avatar, Upload Avatar)
 """
 
-import sys
-import time
-import traceback
-from pathlib import Path
-
-from playwright.sync_api import sync_playwright
-
-from e2e.auth.auth_manager import AuthManager
-from e2e.common.config import get_config
-from e2e.common.helpers import (
-    confirm_image_crop,
-    fill_text_input,
-    fill_textarea,
-    get_input_value,
-    take_screenshot,
-    wait_for_page_load,
+from e2e.common.checks import (
+    verify_button_shown,
+    verify_field_errors,
+    verify_text_visible,
+    verify_value,
 )
+from e2e.common.domain import E2E_MARKER, read_profile
+from e2e.common.fixtures import png_file, unique_suffix
+from e2e.common.forms import click_button, field_input, fill_input, upload_files
+from e2e.common.harness import launched_test, run_test
+from e2e.common.page import open_page, reload_page
+from e2e.common.widgets import card, confirm_crop
 
-config = get_config()
-BASE_URL = config["admin_web_url"]
-
-
-# ========================================
-# PROFILE-SPECIFIC HELPERS
-# ========================================
-
-
-def click_save_button(page, wait_ms: int = 1000):
-    """Click the Save Changes button on Profile page"""
-    save_btn = page.locator('button.n-button--primary-type:has-text("Save Changes")').first
-    save_btn.click()
-    page.wait_for_timeout(wait_ms)
-
-
-def click_reset_button(page, wait_ms: int = 500):
-    """Click the Reset button on Profile page"""
-    reset_btn = page.locator('button:has-text("Reset")').first
-    reset_btn.click()
-    page.wait_for_timeout(wait_ms)
-
-
-def upload_avatar_image(page, file_path: str, wait_ms: int = 1500):
-    """Upload an avatar image (triggers cropper modal)
-
-    Args:
-        page: Playwright page object
-        file_path: Path to image file
-        wait_ms: Wait time in milliseconds
-    """
-    # Locate the avatar upload input within the Avatar card
-    avatar_card = page.locator('.n-card:has-text("Avatar")').first
-    file_input = avatar_card.locator('input[type="file"]').first
-    file_input.set_input_files(file_path)
-    page.wait_for_timeout(wait_ms)
-
-
-def delete_avatar(page, wait_ms: int = 1000):
-    """Delete the current avatar"""
-    avatar_card = page.locator('.n-card:has-text("Avatar")').first
-    remove_btn = avatar_card.locator('button:has-text("Remove Avatar")').first
-    remove_btn.click()
-    page.wait_for_timeout(wait_ms)
-
-
-def verify_avatar_exists(page):
-    """Verify that an avatar is displayed"""
-    avatar_card = page.locator('.n-card:has-text("Avatar")').first
-    avatar = avatar_card.locator(".n-avatar").first
-    return avatar.count() > 0
-
-
-# ========================================
-# MAIN TEST
-# ========================================
+# The fields this test types into, by label and API key
+FIELDS = {"Bio": "bio", "Specialty": "specialty", "Interests": "interests"}
 
 
 def test_profile():
-    """Test Profile page operations"""
-    with sync_playwright() as p:
-        auth_manager = AuthManager()
-        browser = p.chromium.launch(headless=config["headless"])
-        page, context = auth_manager.authenticate(browser, strategy="auto")
+    """Test the profile's validation, reset, save, and avatar upload and removal"""
+    suffix = unique_suffix()
+    typed = {label: f"{E2E_MARKER} {label} {suffix}" for label in FIELDS}
 
-        if not page:
-            print("[ERROR] Authentication failed")
-            return False
+    with launched_test("PROFILE E2E TEST", "admin-web", signed_in_as="admin") as s:
+        page = s.page
 
-        print("\n=== PROFILE E2E TEST ===\n")
+        # Step 1: Read the profile through the API; its restore runs whatever happens
+        print("1. Reading the profile...")
+        original = read_profile(page, s.on_cleanup)
 
-        # Test data
-        test_name = f"E2E Test User {int(time.time())}"
-        test_title = "E2E Test Engineer"
-        test_bio = "Testing the profile page with automated E2E tests"
-        test_email = "e2e.test@example.com"
-        test_phone = "+1 (555) 123-4567"
-        test_location = "Test City, Test Country"
+        # Step 2: The form shows the stored values
+        print("\n2. Opening the profile...")
+        open_page(page, s.base_url, "/profile")
+        verify_value(field_input(page, "Full Name"), original["name"])
+        for label, key in FIELDS.items():
+            verify_value(field_input(page, label), original[key])
+        print("   [OK] Stored values shown")
 
-        updated_name = f"{test_name} Updated"
-        updated_title = "Senior E2E Test Engineer"
+        # Step 3: An empty Full Name is refused; Reset drops every unsaved change
+        print("\n3. Refusing an empty name, then resetting...")
+        fill_input(page, "Full Name", "")
+        fill_input(page, "Bio", typed["Bio"])
+        click_button(page, "Save Changes")
+        verify_field_errors(page, 1)
+        click_button(page, "Reset")
+        verify_value(field_input(page, "Full Name"), original["name"])
+        verify_value(field_input(page, "Bio"), original["bio"])
+        print("   [OK] Refused; Reset restored the stored values")
 
-        # File paths for testing - relative to e2e-tests root
-        test_files_dir = Path(__file__).parent.parent.parent.parent / "test-files"
-        avatar_file = test_files_dir / "test-avatar.jpg"
+        # Step 4: Save new text
+        print("\n4. Saving bio, specialty and interests...")
+        for label, value in typed.items():
+            fill_input(page, label, value)
+        click_button(page, "Save Changes")
+        verify_text_visible(page, "Profile updated successfully")
+        print("   [OK] Saved")
 
-        try:
-            # ========================================
-            # STEP 1: Navigate to Profile page
-            # ========================================
-            print("1. Navigating to Profile page...")
-            page.goto(f"{BASE_URL}/profile")
-            wait_for_page_load(page)
-            take_screenshot(page, "profile_01_page_loaded", "Profile page loaded")
-            print("   [OK] Profile page loaded")
+        # Step 5: Upload an avatar through the cropper
+        print("\n5. Uploading an avatar...")
+        upload_files(card(page, "Avatar"), [png_file("e2e-avatar.png")])
+        confirm_crop(page, "Crop Avatar", "Upload Avatar")
+        verify_text_visible(page, "Avatar uploaded successfully")
+        verify_button_shown(page, "Remove Avatar", True)
+        print("   [OK] Avatar uploaded")
 
-            # ========================================
-            # STEP 2: Capture original data
-            # ========================================
-            print("\n2. Capturing original profile data...")
-            original_name = get_input_value(page, "Full Name")
-            original_title = get_input_value(page, "Professional Title")
-            print(f"   [INFO] Original name: {original_name}")
-            print(f"   [INFO] Original title: {original_title}")
+        # Step 6: Text and avatar survive a reload
+        print("\n6. Reloading...")
+        reload_page(page)
+        for label, value in typed.items():
+            verify_value(field_input(page, label), value)
+        verify_button_shown(page, "Remove Avatar", True)
+        print("   [OK] Text and avatar persisted")
 
-            # ========================================
-            # STEP 3: Test validation - empty required field
-            # ========================================
-            print("\n3. Testing validation - clearing required field...")
-            fill_text_input(page, label="Full Name", value="")
-            click_save_button(page)
-
-            # Check if validation error appears (form should not save)
-            page.wait_for_timeout(500)
-            current_name = get_input_value(page, "Full Name")
-            if current_name == "":
-                print("   [OK] Validation prevents empty name field")
-                take_screenshot(page, "profile_02_validation_error", "Validation error")
-
-            # Restore name
-            fill_text_input(page, label="Full Name", value=original_name or test_name)
-
-            # ========================================
-            # STEP 4: Update profile information
-            # ========================================
-            print("\n4. Updating profile information...")
-            fill_text_input(page, label="Full Name", value=test_name)
-            fill_text_input(page, label="Professional Title", value=test_title)
-            fill_textarea(page, label="Bio", value=test_bio)
-            fill_text_input(page, label="Email", value=test_email)
-            fill_text_input(page, label="Phone", value=test_phone)
-            fill_text_input(page, label="Location", value=test_location)
-
-            take_screenshot(page, "profile_03_form_filled", "Profile form filled")
-            print("   [OK] Profile form filled")
-
-            # Save changes
-            click_save_button(page)
-            page.wait_for_timeout(1000)
-            print("   [OK] Profile saved successfully")
-
-            # ========================================
-            # STEP 5: Verify updated data persists
-            # ========================================
-            print("\n5. Verifying updated data...")
-            saved_name = get_input_value(page, "Full Name")
-            saved_title = get_input_value(page, "Professional Title")
-            saved_email = get_input_value(page, "Email")
-
-            assert saved_name == test_name, f"Name mismatch: {saved_name} != {test_name}"
-            assert saved_title == test_title, f"Title mismatch: {saved_title} != {test_title}"
-            assert saved_email == test_email, f"Email mismatch: {saved_email} != {test_email}"
-            print(f"   [OK] Profile data verified: {test_name}")
-
-            # ========================================
-            # STEP 6: Test Reset functionality
-            # ========================================
-            print("\n6. Testing Reset functionality...")
-            fill_text_input(page, label="Full Name", value="Temporary Change")
-            click_reset_button(page)
-            page.wait_for_timeout(500)
-
-            reset_name = get_input_value(page, "Full Name")
-            assert reset_name == test_name, "Reset should restore saved data"
-            print("   [OK] Reset restored saved data")
-
-            # ========================================
-            # STEP 7: Test avatar upload (if test file exists)
-            # ========================================
-            if avatar_file.exists():
-                print("\n7. Testing avatar upload...")
-                print(f"   [INFO] Using test file: {avatar_file}")
-
-                # Upload avatar
-                upload_avatar_image(page, str(avatar_file))
-                take_screenshot(page, "profile_04_cropper_modal", "Avatar cropper modal")
-
-                # Confirm crop
-                confirm_image_crop(page, "Crop Avatar", "Upload Avatar")
-                print("   [OK] Avatar uploaded and cropped")
-
-                # Verify avatar exists
-                page.wait_for_timeout(1000)
-                assert verify_avatar_exists(page), "Avatar should be visible after upload"
-                print("   [OK] Avatar verified in UI")
-                take_screenshot(page, "profile_05_avatar_uploaded", "Avatar uploaded")
-            else:
-                print(f"\n7. [SKIP] Avatar test - file not found: {avatar_file}")
-
-            # ========================================
-            # STEP 8: Test data persistence - reload page
-            # ========================================
-            print("\n8. Testing data persistence - reloading page...")
-            page.reload()
-            wait_for_page_load(page)
-            page.wait_for_timeout(500)
-
-            persisted_name = get_input_value(page, "Full Name")
-            persisted_title = get_input_value(page, "Professional Title")
-
-            assert persisted_name == test_name, "Name should persist after reload"
-            assert persisted_title == test_title, "Title should persist after reload"
-            print("   [OK] Profile data persisted after reload")
-
-            # Verify avatar persists (if uploaded)
-            if avatar_file.exists() and verify_avatar_exists(page):
-                print("   [OK] Avatar persisted after reload")
-
-            take_screenshot(page, "profile_06_after_reload", "After reload")
-
-            # ========================================
-            # STEP 9: Test avatar deletion (if avatar exists)
-            # ========================================
-            if avatar_file.exists() and verify_avatar_exists(page):
-                print("\n9. Testing avatar deletion...")
-                delete_avatar(page)
-                page.wait_for_timeout(1000)
-
-                assert not verify_avatar_exists(page), "Avatar should be removed"
-                print("   [OK] Avatar deleted successfully")
-                take_screenshot(page, "profile_07_avatar_deleted", "Avatar deleted")
-            else:
-                print("\n9. [SKIP] Avatar deletion test - no avatar to delete")
-
-            # ========================================
-            # STEP 10: Update profile again
-            # ========================================
-            print("\n10. Updating profile with new data...")
-            fill_text_input(page, label="Full Name", value=updated_name)
-            fill_text_input(page, label="Professional Title", value=updated_title)
-
-            click_save_button(page)
-            page.wait_for_timeout(1000)
-
-            final_name = get_input_value(page, "Full Name")
-            final_title = get_input_value(page, "Professional Title")
-
-            assert final_name == updated_name, "Updated name should be saved"
-            assert final_title == updated_title, "Updated title should be saved"
-            print(f"   [OK] Profile updated to: {updated_name}")
-            take_screenshot(page, "profile_08_final_update", "Final update")
-
-            # ========================================
-            # STEP 11: Restore original data (cleanup)
-            # ========================================
-            print("\n11. Restoring original profile data...")
-            fill_text_input(page, label="Full Name", value=original_name or "")
-            fill_text_input(page, label="Professional Title", value=original_title or "")
-            click_save_button(page)
-            page.wait_for_timeout(1000)
-            print("   [OK] Original data restored")
-
-            # ========================================
-            # TEST SUMMARY
-            # ========================================
-            print("\n" + "=" * 60)
-            print("=== TEST COMPLETED SUCCESSFULLY ===")
-            print("=" * 60)
-            print("\nTests performed:")
-            print("  [PASS] Navigate to Profile page")
-            print("  [PASS] Capture original data")
-            print("  [PASS] Validation (required field)")
-            print("  [PASS] Update profile information")
-            print("  [PASS] Verify updated data")
-            print("  [PASS] Test Reset functionality")
-
-            if avatar_file.exists():
-                print("  [PASS] Avatar upload with cropping")
-                print("  [PASS] Avatar deletion")
-            else:
-                print("  [SKIP] Avatar tests (test file not found)")
-
-            print("  [PASS] Data persistence after reload")
-            print("  [PASS] Update profile again")
-            print("  [PASS] Restore original data")
-
-            return True
-
-        except AssertionError as e:
-            print(f"\n[ASSERTION ERROR] {e}")
-            take_screenshot(page, "profile_error_assertion", "Assertion error")
-            traceback.print_exc()
-            return False
-        except Exception as e:
-            print(f"\n[ERROR] {e}")
-            take_screenshot(page, "profile_error", "Error occurred")
-            traceback.print_exc()
-            return False
-        finally:
-            context.close()
-            browser.close()
+        # Step 7: Remove the avatar; it stays removed after a reload
+        print("\n7. Removing the avatar...")
+        click_button(page, "Remove Avatar")
+        verify_text_visible(page, "Avatar removed successfully")
+        verify_button_shown(page, "Remove Avatar", False)
+        reload_page(page)
+        verify_value(field_input(page, "Bio"), typed["Bio"])
+        verify_button_shown(page, "Remove Avatar", False)
+        print("   [OK] Avatar removed")
 
 
 if __name__ == "__main__":
-    success = test_profile()
-    sys.exit(0 if success else 1)
+    run_test(test_profile)

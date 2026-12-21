@@ -1,21 +1,37 @@
 version: '3'
 
+# Every suite task passes its arguments after -- to run_tests.py (e.g. -- --seed 1234)
 tasks:
   # Top-level test execution tasks
   test:
     desc: Run the full E2E suite
     cmds:
-      - python run_tests.py --no-confirm
+      - python run_tests.py --no-confirm {{.CLI_ARGS}}
 
   test:headless:
-    desc: Run the full E2E suite in headless mode
+    desc: Run the full E2E suite headless
     cmds:
-      - TEST_HEADLESS=true python run_tests.py --no-confirm
+      - TEST_HEADLESS=true python run_tests.py --no-confirm {{.CLI_ARGS}}
+
+  test:sequential:
+    desc: Run the full E2E suite headless, one test at a time
+    cmds:
+      - TEST_HEADLESS=true python run_tests.py --no-confirm --workers 1 {{.CLI_ARGS}}
 
   test:interactive:
     desc: Run the full E2E suite with confirmation prompt
     cmds:
-      - python run_tests.py
+      - python run_tests.py {{.CLI_ARGS}}
+
+  test:public:
+    desc: Run the public-web tests
+    cmds:
+      - python run_tests.py --no-confirm {{.CLI_ARGS}} e2e/public-web
+
+  test:admin:
+    desc: Run the admin-web tests
+    cmds:
+      - python run_tests.py --no-confirm {{.CLI_ARGS}} e2e/admin-web
 
   # Individual admin-web tests
   test:admin:auth:
@@ -69,9 +85,14 @@ tasks:
       - PYTHONPATH=. python e2e/admin-web/miniatures/test_projects_crud.py
 
   test:admin:messaging:
-    desc: Run messaging CRUD tests
+    desc: Run contact messages test
     cmds:
       - PYTHONPATH=. python e2e/admin-web/messaging/test_messaging_crud.py
+
+  test:admin:recipients:
+    desc: Run recipients CRUD tests
+    cmds:
+      - PYTHONPATH=. python e2e/admin-web/messaging/test_recipients_crud.py
 
   test:admin:rbac:
     desc: Run all RBAC tests (admin + demo user)
@@ -110,6 +131,16 @@ tasks:
     cmds:
       - PYTHONPATH=. python e2e/public-web/test_projects_page.py
 
+  test:public:resume:
+    desc: Run resume page test
+    cmds:
+      - PYTHONPATH=. python e2e/public-web/test_resume.py
+
+  test:public:shell:
+    desc: Run site shell test (header, phone menu, theme, skip link)
+    cmds:
+      - PYTHONPATH=. python e2e/public-web/test_site_shell.py
+
   # Setup and configuration
   setup:
     desc: Set up testing environment
@@ -135,7 +166,7 @@ tasks:
 
   # Cleanup tasks
   clean:
-    desc: Clean screenshots, reports and the saved auth session
+    desc: Clean screenshots and reports
     # Resolves TEST_SCREENSHOT_DIR/TEST_RESULTS_DIR the same way the suite does
     cmds:
       - python -c "from e2e.common.results import clean_artifacts; clean_artifacts()"
@@ -166,6 +197,9 @@ tasks:
       - echo ""
       - echo "    task test                    - Run the full suite"
       - echo "    task test:headless           - Run the full suite headless"
+      - echo "    task test:sequential         - Run the full suite headless, one test at a time"
+      - echo "    task test:public             - Run the public-web tests"
+      - echo "    task test:admin              - Run the admin-web tests"
       - echo ""
       - echo "  ADMIN-WEB TESTS:"
       - echo "    task test:admin:auth         - Authentication flow"
@@ -178,12 +212,15 @@ tasks:
       - echo "    task test:admin:paints       - Miniatures paints CRUD"
       - echo "    task test:admin:themes       - Miniatures themes CRUD"
       - echo "    task test:admin:miniatures   - Miniatures projects CRUD"
-      - echo "    task test:admin:messaging    - Messaging CRUD"
+      - echo "    task test:admin:messaging    - Contact messages"
+      - echo "    task test:admin:recipients   - Recipients CRUD"
       - echo "    task test:admin:rbac         - All RBAC tests"
       - echo "    task test:admin:rbac:admin   - RBAC admin walkthrough"
       - echo "    task test:admin:rbac:demo    - RBAC demo user restrictions"
       - echo ""
       - echo "  PUBLIC-WEB TESTS:"
+      - echo "    task test:public:resume      - Resume page"
+      - echo "    task test:public:shell       - Site shell"
       - echo "    task test:public:projects    - Projects page"
       - echo "    task test:public:contact     - Contact form"
       - echo "    task test:public:gallery     - Miniatures gallery"
@@ -192,19 +229,12 @@ tasks:
   check:env:
     desc: Check if .env file exists and is configured
     cmds:
-      - cmd: |
-          if [ ! -f .env ]; then
-            echo "ERROR: .env file not found. Run 'task setup:env' to create it."
-            exit 1
-          fi
-          if grep -q "your_username\|your_password" .env; then
-            echo "WARNING: .env file contains default values. Please update with actual credentials."
-          else
-            echo "OK - .env file is configured"
-          fi
-        platforms: [linux, darwin]
-      - cmd: 'python -c "import os,sys; sys.exit(0 if os.path.exists(''.env'') else (print(''ERROR: .env not found'') or 1))"'
-        platforms: [windows]
+      - >-
+        python -c "import pathlib, sys;
+        env = pathlib.Path('.env');
+        env.exists() or sys.exit('ERROR: .env file not found. Run task setup:env to create it.');
+        print('WARNING: .env file contains default values. Please update with actual credentials.'
+        if 'your_password' in env.read_text(encoding='utf-8') else 'OK - .env file is configured')"
 
   # Code quality tasks
   lint:
@@ -239,7 +269,7 @@ tasks:
   lint:mypy:
     desc: Run mypy type checking
     cmds:
-      - python -m mypy e2e/common e2e/auth run_tests.py
+      - python -m mypy e2e run_tests.py
 
   lint:yaml:
     desc: Lint YAML files
