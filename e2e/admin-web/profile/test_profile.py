@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """
 E2E test for Profile page
-Tests: Form validation, Update profile, Avatar upload/delete, Resume upload/delete, Data persistence
+Tests: Form validation, Update profile, Avatar upload/delete, Data persistence
 """
 
 import sys
 import time
+import traceback
 from pathlib import Path
-from typing import Optional
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import sync_playwright
 
 from e2e.auth.auth_manager import AuthManager
 from e2e.common.config import get_config
 from e2e.common.helpers import (
+    confirm_image_crop,
     fill_text_input,
     fill_textarea,
     get_input_value,
@@ -59,35 +60,6 @@ def upload_avatar_image(page, file_path: str, wait_ms: int = 1500):
     page.wait_for_timeout(wait_ms)
 
 
-def confirm_avatar_crop(page, wait_ms: int = 2000):
-    """Confirm avatar crop in the ImageCropperModal
-
-    Args:
-        page: Playwright page object
-        wait_ms: Wait time after upload completes
-    """
-    # Locate the cropper modal
-    cropper_modal = page.locator('.n-modal[role="dialog"]:has-text("Crop Avatar")').first
-
-    # Wait for modal to be visible
-    expect(cropper_modal).to_be_visible(timeout=5000)
-
-    # Click Upload Avatar button
-    upload_btn = cropper_modal.locator('button:has-text("Upload Avatar")').first
-    upload_btn.click()
-
-    # Wait for upload to complete and modal to close
-    page.wait_for_timeout(wait_ms)
-
-
-def cancel_avatar_crop(page, wait_ms: int = 500):
-    """Cancel avatar crop in the ImageCropperModal"""
-    cropper_modal = page.locator('.n-modal[role="dialog"]:has-text("Crop Avatar")').first
-    cancel_btn = cropper_modal.locator('button:has-text("Cancel")').first
-    cancel_btn.click()
-    page.wait_for_timeout(wait_ms)
-
-
 def delete_avatar(page, wait_ms: int = 1000):
     """Delete the current avatar"""
     avatar_card = page.locator('.n-card:has-text("Avatar")').first
@@ -101,60 +73,6 @@ def verify_avatar_exists(page):
     avatar_card = page.locator('.n-card:has-text("Avatar")').first
     avatar = avatar_card.locator(".n-avatar").first
     return avatar.count() > 0
-
-
-def upload_resume(page, file_path: str, wait_ms: int = 2000):
-    """Upload a resume file
-
-    Args:
-        page: Playwright page object
-        file_path: Path to resume file (PDF, DOC, DOCX)
-        wait_ms: Wait time for upload to complete
-    """
-    resume_card = page.locator('.n-card:has-text("Resume")').first
-    file_input = resume_card.locator('input[type="file"]').first
-    file_input.set_input_files(file_path)
-    page.wait_for_timeout(wait_ms)
-
-
-def delete_resume(page, wait_ms: int = 1000):
-    """Delete the current resume"""
-    resume_card = page.locator('.n-card:has-text("Resume")').first
-    remove_btn = resume_card.locator('button:has-text("Remove")').first
-    remove_btn.click()
-    page.wait_for_timeout(wait_ms)
-
-
-def verify_resume_exists(page, file_name: Optional[str] = None, timeout: int = 5000):
-    """Verify that a resume file is displayed
-
-    Args:
-        page: Playwright page object
-        file_name: Optional file name to verify
-        timeout: Timeout in milliseconds to wait for resume to appear
-
-    Returns:
-        bool: True if resume exists (and matches file name if provided)
-    """
-    resume_card = page.locator('.n-card:has-text("Resume")').first
-
-    # Check multiple indicators that resume exists
-    # 1. Check for the document icon
-    document_icon = resume_card.locator(".n-icon").first
-    if document_icon.count() == 0:
-        return False
-
-    # 2. Check for View Resume link/button (it's an anchor tag styled as button)
-    view_link = resume_card.locator('a:has-text("View Resume")').first
-    try:
-        view_link.wait_for(state="visible", timeout=timeout)
-        if file_name:
-            # Also verify file name if provided
-            file_text = resume_card.locator(f'text="{file_name}"').first
-            return file_text.count() > 0
-        return True
-    except Exception:
-        return False
 
 
 # ========================================
@@ -178,7 +96,7 @@ def test_profile():
         # Test data
         test_name = f"E2E Test User {int(time.time())}"
         test_title = "E2E Test Engineer"
-        test_tagline = "Testing the profile page with automated E2E tests"
+        test_bio = "Testing the profile page with automated E2E tests"
         test_email = "e2e.test@example.com"
         test_phone = "+1 (555) 123-4567"
         test_location = "Test City, Test Country"
@@ -189,7 +107,6 @@ def test_profile():
         # File paths for testing - relative to e2e-tests root
         test_files_dir = Path(__file__).parent.parent.parent.parent / "test-files"
         avatar_file = test_files_dir / "test-avatar.jpg"
-        resume_file = test_files_dir / "test-resume.pdf"
 
         try:
             # ========================================
@@ -233,7 +150,7 @@ def test_profile():
             print("\n4. Updating profile information...")
             fill_text_input(page, label="Full Name", value=test_name)
             fill_text_input(page, label="Professional Title", value=test_title)
-            fill_textarea(page, label="Bio / Tagline", value=test_tagline)
+            fill_textarea(page, label="Bio", value=test_bio)
             fill_text_input(page, label="Email", value=test_email)
             fill_text_input(page, label="Phone", value=test_phone)
             fill_text_input(page, label="Location", value=test_location)
@@ -283,7 +200,7 @@ def test_profile():
                 take_screenshot(page, "profile_04_cropper_modal", "Avatar cropper modal")
 
                 # Confirm crop
-                confirm_avatar_crop(page)
+                confirm_image_crop(page, "Crop Avatar", "Upload Avatar")
                 print("   [OK] Avatar uploaded and cropped")
 
                 # Verify avatar exists
@@ -295,28 +212,9 @@ def test_profile():
                 print(f"\n7. [SKIP] Avatar test - file not found: {avatar_file}")
 
             # ========================================
-            # STEP 8: Test resume upload (if test file exists)
+            # STEP 8: Test data persistence - reload page
             # ========================================
-            if resume_file.exists():
-                print("\n8. Testing resume upload...")
-                print(f"   [INFO] Using test file: {resume_file}")
-
-                # Upload resume
-                upload_resume(page, str(resume_file))
-                print("   [OK] Resume uploaded")
-
-                # Verify resume exists
-                page.wait_for_timeout(1000)
-                assert verify_resume_exists(page), "Resume should be visible after upload"
-                print("   [OK] Resume verified in UI")
-                take_screenshot(page, "profile_06_resume_uploaded", "Resume uploaded")
-            else:
-                print(f"\n8. [SKIP] Resume test - file not found: {resume_file}")
-
-            # ========================================
-            # STEP 9: Test data persistence - reload page
-            # ========================================
-            print("\n9. Testing data persistence - reloading page...")
+            print("\n8. Testing data persistence - reloading page...")
             page.reload()
             wait_for_page_load(page)
             page.wait_for_timeout(500)
@@ -332,44 +230,26 @@ def test_profile():
             if avatar_file.exists() and verify_avatar_exists(page):
                 print("   [OK] Avatar persisted after reload")
 
-            # Verify resume persists (if uploaded)
-            if resume_file.exists() and verify_resume_exists(page):
-                print("   [OK] Resume persisted after reload")
-
-            take_screenshot(page, "profile_07_after_reload", "After reload")
+            take_screenshot(page, "profile_06_after_reload", "After reload")
 
             # ========================================
-            # STEP 10: Test avatar deletion (if avatar exists)
+            # STEP 9: Test avatar deletion (if avatar exists)
             # ========================================
             if avatar_file.exists() and verify_avatar_exists(page):
-                print("\n10. Testing avatar deletion...")
+                print("\n9. Testing avatar deletion...")
                 delete_avatar(page)
                 page.wait_for_timeout(1000)
 
                 assert not verify_avatar_exists(page), "Avatar should be removed"
                 print("   [OK] Avatar deleted successfully")
-                take_screenshot(page, "profile_08_avatar_deleted", "Avatar deleted")
+                take_screenshot(page, "profile_07_avatar_deleted", "Avatar deleted")
             else:
-                print("\n10. [SKIP] Avatar deletion test - no avatar to delete")
+                print("\n9. [SKIP] Avatar deletion test - no avatar to delete")
 
             # ========================================
-            # STEP 11: Test resume deletion (if resume exists)
+            # STEP 10: Update profile again
             # ========================================
-            if resume_file.exists() and verify_resume_exists(page):
-                print("\n11. Testing resume deletion...")
-                delete_resume(page)
-                page.wait_for_timeout(1000)
-
-                assert not verify_resume_exists(page), "Resume should be removed"
-                print("   [OK] Resume deleted successfully")
-                take_screenshot(page, "profile_09_resume_deleted", "Resume deleted")
-            else:
-                print("\n11. [SKIP] Resume deletion test - no resume to delete")
-
-            # ========================================
-            # STEP 12: Update profile again
-            # ========================================
-            print("\n12. Updating profile with new data...")
+            print("\n10. Updating profile with new data...")
             fill_text_input(page, label="Full Name", value=updated_name)
             fill_text_input(page, label="Professional Title", value=updated_title)
 
@@ -382,12 +262,12 @@ def test_profile():
             assert final_name == updated_name, "Updated name should be saved"
             assert final_title == updated_title, "Updated title should be saved"
             print(f"   [OK] Profile updated to: {updated_name}")
-            take_screenshot(page, "profile_10_final_update", "Final update")
+            take_screenshot(page, "profile_08_final_update", "Final update")
 
             # ========================================
-            # STEP 13: Restore original data (cleanup)
+            # STEP 11: Restore original data (cleanup)
             # ========================================
-            print("\n13. Restoring original profile data...")
+            print("\n11. Restoring original profile data...")
             fill_text_input(page, label="Full Name", value=original_name or "")
             fill_text_input(page, label="Professional Title", value=original_title or "")
             click_save_button(page)
@@ -414,12 +294,6 @@ def test_profile():
             else:
                 print("  [SKIP] Avatar tests (test file not found)")
 
-            if resume_file.exists():
-                print("  [PASS] Resume upload")
-                print("  [PASS] Resume deletion")
-            else:
-                print("  [SKIP] Resume tests (test file not found)")
-
             print("  [PASS] Data persistence after reload")
             print("  [PASS] Update profile again")
             print("  [PASS] Restore original data")
@@ -429,15 +303,11 @@ def test_profile():
         except AssertionError as e:
             print(f"\n[ASSERTION ERROR] {e}")
             take_screenshot(page, "profile_error_assertion", "Assertion error")
-            import traceback
-
             traceback.print_exc()
             return False
         except Exception as e:
             print(f"\n[ERROR] {e}")
             take_screenshot(page, "profile_error", "Error occurred")
-            import traceback
-
             traceback.print_exc()
             return False
         finally:
