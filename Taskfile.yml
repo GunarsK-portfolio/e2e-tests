@@ -141,6 +141,32 @@ tasks:
     cmds:
       - PYTHONPATH=. python e2e/public-web/test_site_shell.py
 
+  test:public:title:
+    desc: Run game title card test
+    cmds:
+      - PYTHONPATH=. python e2e/public-web/test_game_title.py
+
+  test:public:run:
+    desc: Run game run test (signpost, new run, leaving and coming back)
+    cmds:
+      - PYTHONPATH=. python e2e/public-web/test_game_run.py
+
+  # The game's bot, run by hand on the local stack
+  bot:run:
+    desc: Walk whole levels of the game in CI's container (e.g. -- fighter 1 2 3)
+    vars:
+      PLAYWRIGHT:
+        sh: python -c "import re; print(re.search(r'playwright==(\S+)', open('requirements.txt').read())[1])"
+    cmds:
+      - >-
+        docker run --rm --network container:traefik --shm-size=2g --cpus=4
+        -v "{{.TASKFILE_DIR}}:/e2e-tests" -w /e2e-tests
+        -e PYTHONPATH=. -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONUNBUFFERED=1
+        -e TEST_HEADLESS=true -e TEST_IGNORE_HTTPS_ERRORS=true
+        -e TEST_PUBLIC_WEB_URL=https://localhost -e TEST_SCREENSHOT_DIR=test-results
+        mcr.microsoft.com/playwright/python:v{{.PLAYWRIGHT}}-noble
+        sh -c "pip install --quiet playwright=={{.PLAYWRIGHT}} && python bot/play.py {{.CLI_ARGS}}"
+
   # Setup and configuration
   setup:
     desc: Set up testing environment
@@ -170,6 +196,8 @@ tasks:
     # Resolves TEST_SCREENSHOT_DIR/TEST_RESULTS_DIR the same way the suite does
     cmds:
       - python -c "from e2e.common.results import clean_artifacts; clean_artifacts()"
+      # Where bot:run puts its screenshots
+      - TEST_SCREENSHOT_DIR=test-results python -c "from e2e.common.results import clean_artifacts; clean_artifacts()"
       - echo "Cleaned test artifacts"
 
   clean:cache:
@@ -225,6 +253,8 @@ tasks:
       - echo "    task test:public:contact     - Contact form"
       - echo "    task test:public:gallery     - Miniatures gallery"
       - echo "    task test:public:errors      - Error pages"
+      - echo "    task test:public:title       - Game title card"
+      - echo "    task test:public:run         - Game run"
 
   check:env:
     desc: Check if .env file exists and is configured
@@ -264,12 +294,12 @@ tasks:
   lint:pylint:
     desc: Run pylint static analysis
     cmds:
-      - python -m pylint e2e/ run_tests.py
+      - python -m pylint e2e/ bot/ run_tests.py
 
   lint:mypy:
     desc: Run mypy type checking
     cmds:
-      - python -m mypy e2e run_tests.py
+      - python -m mypy e2e bot run_tests.py
 
   lint:yaml:
     desc: Lint YAML files

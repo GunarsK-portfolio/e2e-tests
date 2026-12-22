@@ -1,4 +1,6 @@
-"""Form control helpers for E2E tests: inputs, selects, uploads, buttons, switches, checkboxes."""
+"""Form control helpers for E2E tests: inputs, selects, uploads, buttons, switches, choices."""
+
+import re
 
 from playwright.sync_api import FilePayload, Locator
 
@@ -136,7 +138,7 @@ def click_button(scope: Scope, label: str) -> None:
 
 
 # ========================================
-# SWITCH AND CHECKBOX HELPERS
+# SWITCH, CHECKBOX AND CHOICE HELPERS
 # ========================================
 
 
@@ -151,3 +153,8 @@ def tick_checkbox(scope: Scope, label: str) -> None:
     """Check the checkbox carrying this exact name; returns once it reads checked."""
     box = scope.get_by_role("checkbox", name=label, exact=True).first
     wait_visible(box, f"Checkbox '{label}'").check()
+
+
+def choice(scope: Scope, name: str) -> Locator:
+    """The radio of the ChoiceGroup option titled name; its line about it follows in the label."""
+    return scope.get_by_role("radio", name=re.compile(rf"^{re.escape(name)}\b"))
