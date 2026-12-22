@@ -4,12 +4,9 @@ E2E test for the resume page
 
 Matches: Resume.vue (sections, years of experience, project links, Save as PDF)
          AppFields.vue (Years of experience)
-         routes.ts (/ shows the resume)
 """
 
 from datetime import date, datetime, timezone
-
-from playwright.sync_api import Page
 
 from e2e.common.checks import verify_enabled, verify_text, verify_url, verify_visible
 from e2e.common.fixtures import SEEDED_PROJECT_SLUG, SEEDED_PROJECT_TITLE
@@ -23,14 +20,8 @@ SECTIONS = ["Experience", "Projects", "Skills", "Certifications"]
 FIRST_JOB = date(2017, 9, 1)
 
 
-def verify_resume(page: Page) -> None:
-    """Assert every section shows, in order, and the PDF can be saved."""
-    verify_text(heading(page, 2), SECTIONS)
-    verify_enabled(button(page, "Save as PDF"))
-
-
 def test_resume():
-    """Test the resume: sections in order, years, a project link, Save as PDF, the / alias"""
+    """Test the resume: sections in order, years, a project link, Save as PDF"""
     today = datetime.now(timezone.utc).date()
     years = today.year - FIRST_JOB.year - (today < FIRST_JOB.replace(year=today.year))
 
@@ -40,7 +31,8 @@ def test_resume():
         # Step 1: Every section loads, in order, and the PDF can be saved
         print("1. Opening the resume...")
         open_page(page, s.base_url, "/resume")
-        verify_resume(page)
+        verify_text(heading(page, 2), SECTIONS)
+        verify_enabled(button(page, "Save as PDF"))
         print("   [OK] Sections in order; Save as PDF enabled")
 
         # Step 2: Years of experience count from the earliest job
@@ -54,13 +46,6 @@ def test_resume():
         verify_url(page, f"{s.base_url}/projects/{SEEDED_PROJECT_SLUG}")
         verify_visible(heading(page, 1, SEEDED_PROJECT_TITLE))
         print(f"   [OK] '{SEEDED_PROJECT_TITLE}' opened at its slug")
-
-        # Step 4: / shows the same page and stays at /
-        print("\n4. Opening the site root...")
-        open_page(page, s.base_url, "/")
-        verify_resume(page)
-        verify_url(page, f"{s.base_url}/")
-        print("   [OK] / shows the resume")
 
 
 if __name__ == "__main__":

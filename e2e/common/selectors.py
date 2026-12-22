@@ -86,7 +86,7 @@ APP_DIALOG_TITLE = ".app-dialog__head h2"
 TOAST = ".app-toast"
 # LoadState.vue's failure in place of the content; AppToasts.vue's error region is an alert too
 LOAD_FAILURE = '.load-state[role="alert"]'
-# The RouterLink of the open page (AppHeader.vue)
+# The RouterLink of the open page (SiteLinks.vue)
 CURRENT_LINK = '[aria-current="page"]'
 # PageHeader.vue's link to the parent page
 BACK_LINK = ".page-header__back"

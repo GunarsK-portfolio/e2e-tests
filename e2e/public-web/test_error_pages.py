@@ -5,6 +5,7 @@ E2E test for the public site's error states
 Matches: ErrorPage.vue (404 and 403 pages, Go to the home page)
          LoadState.vue (a failed load shown in place, Try again)
          useApiData.ts (a 500 is not retried)
+         Play.vue (the home page: Plain version)
 """
 
 from e2e.common.checks import (
@@ -40,7 +41,7 @@ def test_error_pages():
         verify_not_found(page)
         click_button(page, "Go to the home page")
         verify_url(page, f"{s.base_url}/")
-        verify_visible(heading(page, 2, "Experience"))
+        verify_visible(button(page, "Plain version"))
         print("   [OK] 404 page shown; its button leads home")
 
         # Step 2: /forbidden shows the 403 page

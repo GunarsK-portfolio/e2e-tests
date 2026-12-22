@@ -3,7 +3,8 @@
 E2E test for the public site's shell
 
 Matches: App.vue (skip link)
-         AppHeader.vue (nav links, current page, theme button, phone menu)
+         AppHeader.vue (theme button, phone menu)
+         SiteLinks.vue (nav links, current page)
          AppDialog.vue (the Menu dialog: Close, Esc, focus return)
          useTheme.ts (the stored theme)
 """
@@ -34,7 +35,7 @@ from e2e.common.page import (
 )
 from e2e.common.widgets import confirm_dialog, wait_for_dialog
 
-NAV = ["Resume", "Projects", "Miniatures", "Contact"]
+NAV = ["Resume", "Projects", "Miniatures", "Contact", "Play the dungeon"]
 MENU_BUTTON = "Open navigation menu"
 
 

@@ -196,7 +196,7 @@ created, found, edited, found again after a reload, deleted, and gone.
 - **Resume**:
   - Sections in order, years of experience
   - A project link opens its page by slug
-  - Save as PDF; `/` shows the resume
+  - Save as PDF
 
 - **Site Shell**:
   - Skip link
@@ -347,13 +347,13 @@ no change.
 | RBAC Admin Walkthrough | 3 | Every screen and list editable |
 | RBAC Demo User | 5 | Read-only lists, no messaging, API refusals |
 | **Public-Web Tests** | | |
-| Resume | 4 | Sections, years, project link, root alias |
+| Resume | 3 | Sections, years, project link |
 | Site Shell | 5 | Skip link, header, theme, phone menu |
 | Projects Page | 4 | List, detail by slug, back link, 404 |
 | Miniatures Gallery | 4 | Themes, theme, miniature, back link |
 | Contact Form | 3 | Validation, length limit, submission |
 | Error Pages | 4 | 404, 403, failed load and retry |
-| **TOTAL** | **85 steps** | **20 test suites** |
+| **TOTAL** | **84 steps** | **20 test suites** |
 
 ## Notes
 
