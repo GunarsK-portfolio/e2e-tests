@@ -66,17 +66,12 @@ def play(hero: str, seed: int) -> list[str]:
             errors.append(f"console: {message.text}")
 
     try:
-        with launched_test(f"{hero}, seed {seed}", "public-web") as s:
+        with launched_test(f"{hero}, seed {seed}", "public-web", key=name) as s:
             s.page.on("console", note)
             s.page.on("pageerror", lambda error: errors.append(f"page: {error}"))
-            try:
-                open_test_run(s.page, s.base_url, seed, hero)
-                enter_dungeon(s.page)
-                walk_level(s.page, name, errors)
-            except Exception:
-                # The harness names its screenshot after this file, the same for every level
-                take_screenshot(s.page, f"{name}_stopped")
-                raise
+            open_test_run(s.page, s.base_url, seed, hero)
+            enter_dungeon(s.page)
+            walk_level(s.page, name, errors)
     except Exception as error:
         errors.append(f"stopped: {error}")
     return errors
@@ -88,13 +83,15 @@ def main() -> None:
     parser.add_argument("hero", choices=HEROES)
     parser.add_argument("seeds", nargs="+", type=int, metavar="seed")
     args = parser.parse_args()
+    # A seed given twice is one level
+    seeds = list(dict.fromkeys(args.seeds))
     utf8_stdout()
 
     with ThreadPoolExecutor(WORKERS) as pool:
-        results = list(pool.map(lambda seed: play(args.hero, seed), args.seeds))
+        results = list(pool.map(lambda seed: play(args.hero, seed), seeds))
 
     print()
-    for seed, errors in zip(args.seeds, results, strict=True):
+    for seed, errors in zip(seeds, results, strict=True):
         print(f"[{'ERROR' if errors else 'OK'}] {args.hero}, seed {seed}")
         for error in errors:
             print(f"   {error}")

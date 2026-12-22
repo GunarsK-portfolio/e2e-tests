@@ -163,7 +163,8 @@ tasks:
         -v "{{.TASKFILE_DIR}}:/e2e-tests" -w /e2e-tests
         -e PYTHONPATH=. -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONUNBUFFERED=1
         -e TEST_HEADLESS=true -e TEST_IGNORE_HTTPS_ERRORS=true
-        -e TEST_PUBLIC_WEB_URL=https://localhost -e TEST_SCREENSHOT_DIR=test-results
+        -e TEST_PUBLIC_WEB_URL=https://localhost
+        -e TEST_RESULTS_DIR=test-results/bot -e TEST_SCREENSHOT_DIR=test-results/bot
         mcr.microsoft.com/playwright/python:v{{.PLAYWRIGHT}}-noble
         sh -c "pip install --quiet playwright=={{.PLAYWRIGHT}} && python bot/play.py {{.CLI_ARGS}}"
 
@@ -196,8 +197,8 @@ tasks:
     # Resolves TEST_SCREENSHOT_DIR/TEST_RESULTS_DIR the same way the suite does
     cmds:
       - python -c "from e2e.common.results import clean_artifacts; clean_artifacts()"
-      # Where bot:run puts its screenshots
-      - TEST_SCREENSHOT_DIR=test-results python -c "from e2e.common.results import clean_artifacts; clean_artifacts()"
+      # Where bot:run writes, clear of what a suite run deletes
+      - TEST_RESULTS_DIR=test-results/bot TEST_SCREENSHOT_DIR=test-results/bot python -c "from e2e.common.results import clean_artifacts; clean_artifacts()"
       - echo "Cleaned test artifacts"
 
   clean:cache:
