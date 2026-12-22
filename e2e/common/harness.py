@@ -81,10 +81,15 @@ def write_record(key: str, record: dict[str, Any]) -> None:
 
 
 @contextmanager
-def launched_test(title: str, app: str, signed_in_as: str | None = None) -> Iterator[TestSession]:
-    """A browser session on app, signed in as the seeded 'admin' or 'demo' if asked; yields it."""
+def launched_test(
+    title: str, app: str, signed_in_as: str | None = None, key: str | None = None
+) -> Iterator[TestSession]:
+    """A browser session on app, signed in as the seeded 'admin' or 'demo' if asked; yields it.
+
+    key names the record and screenshots of a failure; without one the script's own name does.
+    """
     config = get_config()
-    key = record_key(Path(sys.argv[0]))
+    key = key or record_key(Path(sys.argv[0]))
     record: dict[str, Any] = {}
 
     with sync_playwright() as p:

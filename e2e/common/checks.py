@@ -79,6 +79,11 @@ def verify_enabled(locator: Locator) -> None:
     expect(locator).to_be_enabled()
 
 
+def verify_checked(locator: Locator) -> None:
+    """Assert the checkbox or radio is checked."""
+    expect(locator).to_be_checked()
+
+
 def verify_focused(locator: Locator) -> None:
     """Assert the element holds the keyboard focus."""
     expect(locator).to_be_focused()

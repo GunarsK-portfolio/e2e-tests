@@ -77,6 +77,11 @@ task test:public:projects         # Projects page
 task test:public:contact          # Contact form
 task test:public:gallery          # Miniatures gallery
 task test:public:errors           # Error pages
+task test:public:title            # Game title card
+task test:public:run              # Game run
+
+# The game's bot: whole levels in CI's container, never in CI
+task bot:run -- fighter 1 2 3     # A class and its seeds
 ```
 
 ### Code Quality
@@ -191,7 +196,7 @@ created, found, edited, found again after a reload, deleted, and gone.
   - `/messaging` lands on the 403 page
   - The APIs refuse messaging reads and content writes
 
-### Public-Web Tests (6 suites)
+### Public-Web Tests (8 suites)
 
 - **Resume**:
   - Sections in order, years of experience
@@ -220,6 +225,16 @@ created, found, edited, found again after a reload, deleted, and gone.
 - **Error Pages**:
   - The 404 page leads home; the 403 page
   - A failed load is shown in place, and Try again loads the list
+
+- **Game Title**:
+  - "Plain version" is the first tab stop; the site then opens on the resume
+  - The header link leads back to the game
+  - The class by arrow keys, Enter, and both remembered
+
+- **Game Run**:
+  - The hero walks to the signpost and reads it, also by key
+  - A new run from the menu
+  - Leaving removes the game, and coming back shows the title card
 
 ## Authentication
 
@@ -284,9 +299,9 @@ Everything tests share lives in `e2e/common/`: every CSS selector in
 `selectors.py`, lookups and navigation in `page.py`, checks in `checks.py`, form
 controls in `forms.py`, dialogs, pickers and rows in `widgets.py`, API calls and
 the admin list path in `domain.py`, sign-ins, seed rows and screens in
-`fixtures.py`. A check built on widget, list or screen helpers sits beside them.
-A test composes these helpers: it holds no selector, no `expect` and no sleep. A
-check is the wait.
+`fixtures.py`, a run of the game in `game.py`. A check built on widget, list or
+screen helpers sits beside them. A test composes these helpers: it holds no
+selector, no `expect` and no sleep. A check is the wait.
 
 Add new test:
 
@@ -353,7 +368,9 @@ no change.
 | Miniatures Gallery | 4 | Themes, theme, miniature, back link |
 | Contact Form | 3 | Validation, length limit, submission |
 | Error Pages | 4 | 404, 403, failed load and retry |
-| **TOTAL** | **84 steps** | **20 test suites** |
+| Game Title | 5 | Plain version, class picker, start, remembered choices |
+| Game Run | 4 | Signpost, new run, leaving and coming back |
+| **TOTAL** | **93 steps** | **22 test suites** |
 
 ## Notes
 
