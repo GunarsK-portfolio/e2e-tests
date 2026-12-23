@@ -8,8 +8,11 @@ the loot he could not reach and each error of the page. `task bot:run -- fighter
 import argparse
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 
-from playwright.sync_api import ConsoleMessage, Page
+from playwright.sync_api import ConsoleMessage
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import Page
 
 from e2e.common.checks import verify_absent, verify_visible
 from e2e.common.config import utf8_stdout
@@ -161,12 +164,16 @@ def play(hero: str, seed: int) -> tuple[str, list[str]]:
             try:
                 play_run(s.page, name, errors)
             finally:
-                bot = s.page.evaluate("() => ({ ...window.__bot, time: window.__game.run.time })")
-                numbers = (
-                    f"{bot['time']:.0f} s, level {bot['levelAtLair']} at the lair, "
-                    f"{bot['deaths']} deaths, {bot['topUps']} top-ups, "
-                    f"The Monolith {bot['closest']:.2f} cells from a wall"
-                )
+                # A page that broke may have none, and why it broke is what counts
+                with suppress(PlaywrightError, KeyError):
+                    bot = s.page.evaluate(
+                        "() => ({ ...window.__bot, time: window.__game.run.time })"
+                    )
+                    numbers = (
+                        f"{bot['time']:.0f} s, level {bot['levelAtLair']} at the lair, "
+                        f"{bot['deaths']} deaths, {bot['topUps']} top-ups, "
+                        f"The Monolith {bot['closest']:.2f} cells from a wall"
+                    )
     except Exception as error:
         errors.append(f"stopped: {error}")
     return numbers, errors
