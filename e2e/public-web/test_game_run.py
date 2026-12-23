@@ -3,7 +3,7 @@
 E2E test for a run of the game
 
 Matches: Play.vue (the panel, the menu, leaving the page)
-         PlayScene.ts, HeroSystem, Input (walking up to an object, E)
+         PlayScene.ts, Orders, Input (walking up to an object, E)
          PortfolioPanel.vue (Who I am), GameMenu.vue (New run)
 """
 
@@ -41,7 +41,7 @@ def test_game_run():
         print("1. Walking to the signpost...")
         open_test_run(page, s.base_url, SEED)
         enter_dungeon(page)
-        walk_to(page, next(goal for goal in goals(page) if goal["name"] == "sign"))
+        walk_to(page, next(goal for goal in goals(page) if goal["name"] == "intro"))
         panel = wait_for_dialog(page, title=SIGN_TITLE)
         leave_panel(page)
         verify_hidden(panel)
