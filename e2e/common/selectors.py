@@ -99,6 +99,8 @@ DOCUMENT_ROOT = "html"
 # PhotoGallery.vue's main photo button and its thumbnail buttons
 PHOTO_MAIN = ".photo-gallery__main"
 PHOTO_THUMB = ".photo-gallery__thumb"
+# A globe of the game's HUD (ResourceOrb.vue) by its name; a monster's readout has a Health too
+GLOBE_BY_NAME = '.resource-orb[aria-label="{name}"]'
 
 # ========================================
 # BOTH APPS

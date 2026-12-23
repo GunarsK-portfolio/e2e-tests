@@ -151,9 +151,14 @@ tasks:
     cmds:
       - PYTHONPATH=. python e2e/public-web/test_game_run.py
 
+  test:public:combat:
+    desc: Run game combat test (locked ability, fight, potion)
+    cmds:
+      - PYTHONPATH=. python e2e/public-web/test_game_combat.py
+
   # The game's bot, run by hand on the local stack
   bot:run:
-    desc: Walk whole levels of the game in CI's container (e.g. -- fighter 1 2 3)
+    desc: Play whole runs of the game in CI's container (e.g. -- fighter 1 2 3)
     vars:
       PLAYWRIGHT:
         sh: python -c "import re; print(re.search(r'playwright==(\S+)', open('requirements.txt').read())[1])"
@@ -256,6 +261,7 @@ tasks:
       - echo "    task test:public:errors      - Error pages"
       - echo "    task test:public:title       - Game title card"
       - echo "    task test:public:run         - Game run"
+      - echo "    task test:public:combat      - Game combat"
 
   check:env:
     desc: Check if .env file exists and is configured

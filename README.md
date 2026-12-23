@@ -79,8 +79,9 @@ task test:public:gallery          # Miniatures gallery
 task test:public:errors           # Error pages
 task test:public:title            # Game title card
 task test:public:run              # Game run
+task test:public:combat           # Game combat
 
-# The game's bot: whole levels in CI's container, never in CI
+# The game's bot: whole runs in CI's container, never in CI
 task bot:run -- fighter 1 2 3     # A class and its seeds
 ```
 
@@ -196,7 +197,7 @@ created, found, edited, found again after a reload, deleted, and gone.
   - `/messaging` lands on the 403 page
   - The APIs refuse messaging reads and content writes
 
-### Public-Web Tests (8 suites)
+### Public-Web Tests (9 suites)
 
 - **Resume**:
   - Sections in order, years of experience
@@ -235,6 +236,11 @@ created, found, edited, found again after a reload, deleted, and gone.
   - The hero walks to the signpost and reads it, also by key
   - A new run from the menu
   - Leaving removes the game, and coming back shows the title card
+
+- **Game Combat**:
+  - A locked ability does nothing
+  - Holding 1 kills the monsters of the nearest room, which brings experience
+  - A potion heals
 
 ## Authentication
 
@@ -370,7 +376,8 @@ no change.
 | Error Pages | 4 | 404, 403, failed load and retry |
 | Game Title | 5 | Plain version, class picker, start, remembered choices |
 | Game Run | 4 | Signpost, new run, leaving and coming back |
-| **TOTAL** | **93 steps** | **22 test suites** |
+| Game Combat | 4 | Locked ability, fight, experience, potion |
+| **TOTAL** | **97 steps** | **23 test suites** |
 
 ## Notes
 
