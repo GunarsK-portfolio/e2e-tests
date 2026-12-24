@@ -158,7 +158,7 @@ tasks:
 
   # The game's bot, run by hand on the local stack
   bot:run:
-    desc: Play whole runs of the game in CI's container (e.g. -- fighter 1 2 3)
+    desc: Play whole runs of the game in CI's container (e.g. -- fighter 1 2 --setting forest, or all)
     vars:
       PLAYWRIGHT:
         sh: python -c "import re; print(re.search(r'playwright==(\S+)', open('requirements.txt').read())[1])"

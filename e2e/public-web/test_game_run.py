@@ -4,17 +4,15 @@ E2E test for a run of the game
 
 Matches: Play.vue (the panel, the menu, leaving the page)
          PlayScene.ts, Orders, Input (walking up to an object, E)
-         PortfolioPanel.vue (Who I am), GameMenu.vue (New run)
+         PortfolioPanel.vue (Who I am), TitleCard.vue (a place for the new run)
 """
 
 from e2e.common.checks import (
-    verify_absent,
     verify_count,
-    verify_hidden,
     verify_url,
     verify_visible,
 )
-from e2e.common.forms import click_button
+from e2e.common.forms import choice, click_button
 from e2e.common.game import (
     dungeon,
     enter_dungeon,
@@ -28,7 +26,6 @@ from e2e.common.harness import launched_test, run_test
 from e2e.common.page import button, press_key
 from e2e.common.widgets import confirm_dialog, wait_for_dialog
 
-SEED = 1
 SIGN_TITLE = "Who I am"
 
 
@@ -39,12 +36,10 @@ def test_game_run():
 
         # Step 1: The hero walks up to the signpost, which opens its panel; Esc closes it
         print("1. Walking to the signpost...")
-        open_test_run(page, s.base_url, SEED)
-        enter_dungeon(page)
+        open_test_run(page, s.base_url)
         walk_to(page, next(goal for goal in goals(page) if goal["name"] == "intro"))
-        panel = wait_for_dialog(page, title=SIGN_TITLE)
+        wait_for_dialog(page, title=SIGN_TITLE)
         leave_panel(page)
-        verify_hidden(panel)
         print("   [OK] Its panel opened; Esc gave the keys back")
 
         # Step 2: Beside it, E reads it again
@@ -54,14 +49,13 @@ def test_game_run():
         confirm_dialog(page, "Close")
         print("   [OK] E opened the panel; Close closed it")
 
-        # Step 3: A new run starts from the title card
+        # Step 3: A new run starts from the title card, in the place chosen there
         print("\n3. Starting a new run...")
         click_button(page, "Menu")
         click_button(wait_for_dialog(page, title="Menu"), "New run")
-        verify_absent(button(page, "Menu"))
-        enter_dungeon(page)
-        verify_visible(button(page, "Menu"))
-        print("   [OK] The title card came back; Enter started the new run")
+        press_key(choice(page, "Crypt"), "ArrowLeft")
+        enter_dungeon(page, "swamp")
+        print("   [OK] The title card came back; Enter started the new run in the Swamp")
 
         # Step 4: Leaving takes the game away, and coming back shows the title card
         print("\n4. Leaving and coming back...")

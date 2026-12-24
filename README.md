@@ -82,7 +82,8 @@ task test:public:run              # Game run
 task test:public:combat           # Game combat
 
 # The game's bot: whole runs in CI's container, never in CI
-task bot:run -- fighter 1 2 3     # A class and its seeds
+task bot:run -- fighter 1 2 3     # A class and its seeds, in the crypt
+task bot:run -- wizard 1 --setting all # In every place, or one: --setting forest
 ```
 
 ### Code Quality
@@ -230,11 +231,12 @@ created, found, edited, found again after a reload, deleted, and gone.
 - **Game Title**:
   - "Plain version" is the first tab stop; the site then opens on the resume
   - The header link leads back to the game
-  - The class by arrow keys, Enter, and both remembered
+  - The class and the place by arrow keys, and Enter
+  - The class is remembered, and the next visit is in another place
 
 - **Game Run**:
   - The hero walks to the signpost and reads it, also by key
-  - A new run from the menu
+  - A new run from the menu, in the place chosen for it
   - Leaving removes the game, and coming back shows the title card
 
 - **Game Combat**:
@@ -374,8 +376,8 @@ no change.
 | Miniatures Gallery | 4 | Themes, theme, miniature, back link |
 | Contact Form | 3 | Validation, length limit, submission |
 | Error Pages | 4 | 404, 403, failed load and retry |
-| Game Title | 5 | Plain version, class picker, start, remembered choices |
-| Game Run | 4 | Signpost, new run, leaving and coming back |
+| Game Title | 5 | Plain version, class and place pickers, start, remembered choices |
+| Game Run | 4 | Signpost, new run in a chosen place, leaving and coming back |
 | Game Combat | 4 | Locked ability, fight, experience, potion |
 | **TOTAL** | **97 steps** | **23 test suites** |
 

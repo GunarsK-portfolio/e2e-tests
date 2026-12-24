@@ -2,7 +2,7 @@
 """
 Plays whole runs of the game, from the entrance to the hoard: the hero reads every object, finds
 every room and fights every monster. Names each place he got stuck at, each fight without an end,
-the loot he could not reach and each error of the page. `task bot:run -- fighter 1 2 3`
+the loot he could not reach and each error of the page. `task bot:run -- fighter 1 2 --setting all`
 """
 
 import argparse
@@ -18,9 +18,9 @@ from e2e.common.checks import verify_absent, verify_visible
 from e2e.common.config import utf8_stdout
 from e2e.common.game import (
     HURRY,
+    PLACES,
     TO_GOAL,
     Goal,
-    enter_dungeon,
     goals,
     leave_panel,
     open_test_run,
@@ -38,7 +38,7 @@ PATIENCE = 15
 
 # Plays on to a goal, or for a second without one: what is awake in sight comes first, then loot.
 # Answers how it ended, with what and where, and keeps the run's numbers in window.__bot
-PLAY = f"async ({{ list, index, name, hurry }}) => {{{TO_GOAL}" """
+PLAY = f"async ({{ list, index, label, hurry }}) => {{{TO_GOAL}" """
   const bot = (window.__bot ??=
     { full: 0, deaths: 0, topUps: 0, levelAtLair: 0, closest: 7, givenUp: new Set() });
   const farTo = ({ x, y }) => Math.hypot(x - hero.x, y - hero.y);
@@ -69,10 +69,12 @@ PLAY = f"async ({{ list, index, name, hurry }}) => {{{TO_GOAL}" """
       bot.topUps++;
     }
 
-    const foe = nearest(fight.seen.filter(({ isAwake }) => isAwake));
+    // One across the water that knows no way to him is for later, unless he can hit it from here
+    const foe = nearest(fight.seen.filter((it) => it.isAwake &&
+      (fight.ways.next(it, it.radius) || fight.canReach(heroSystem.abilities[0], it))));
     // One he set off for he may lose sight of on the way
     const drop = nearest(fight.loot.drops.filter((it) => !bot.givenUp.has(it) &&
-      (it === sentTo || fight.isSeen(it)) && (it.kind === 'scroll' || run.potions < 4)));
+      (it === sentTo || fight.isSeen(it)) && (it.kind !== 'potion' || run.potions < 4)));
     // What he is busy with, the trouble if nothing changes, what would change, after how long
     const [what, trouble, state, limit] =
       foe ? [foe, 'stalemate', fight.monsters.reduce((sum, { health }) => sum + health, 0), 20]
@@ -83,7 +85,7 @@ PLAY = f"async ({{ list, index, name, hurry }}) => {{{TO_GOAL}" """
     if (run.time > busy.since + limit) {
       // Left alive it would come back as the next goal, and stop the bolts at those behind it
       foe ? foe.enter('dead') : bot.givenUp.add(drop);
-      return answer(trouble, what === goal ? `${list} ${index} (${name})` : what.kind);
+      return answer(trouble, what === goal ? label : what.kind);
     }
 
     if (foe) {
@@ -95,7 +97,7 @@ PLAY = f"async ({{ list, index, name, hurry }}) => {{{TO_GOAL}" """
       else heroSystem.hold(foe);
     } else if (sentTo !== what || !hero.path.length) {
       sentTo = what;
-      if (drop) heroSystem.goPick(drop);
+      if (drop) heroSystem.goUse(drop);
       else if (goal) setOff();
     }
   }
@@ -120,11 +122,11 @@ def finish_reading(page: Page, goal: Goal) -> None:
 
 def play_run(page: Page, name: str, errors: list[str]) -> None:
     """Play the open level until the hoard is read; adds each trouble to errors."""
-    missed: list[Goal] = []
+    missed: list[str] = []
     waited = 0
     is_over = False
     while not is_over:
-        goal: Goal = next((left for left in goals(page) if left not in missed), {})
+        goal: Goal = next((it for it in goals(page) if it["label"] not in missed), {})
         waited = 0 if goal else waited + 1
         if waited > PATIENCE:
             raise AssertionError("Nothing left to do, and the hoard is not open")
@@ -142,12 +144,13 @@ def play_run(page: Page, name: str, errors: list[str]) -> None:
                 errors.append(f"{trouble}: {end['what']}, the hero at {end['at']}")
                 take_screenshot(page, f"{name}_{len(errors)}")
                 if trouble == "stuck":
-                    missed.append(goal)
+                    missed.append(goal["label"])
 
 
-def play(hero: str, seed: int) -> tuple[str, list[str]]:
-    """Play one level in its own browser; returns its numbers and what went wrong."""
-    name = f"bot_{hero}_{seed}"
+def play(hero: str, place: str, seed: int) -> tuple[str, list[str]]:
+    """Play one level in its own browser; returns its title and numbers, and what went wrong."""
+    title = f"{hero}, {place}, seed {seed}"
+    name = f"bot_{hero}_{place}_{seed}"
     numbers = "not finished"
     errors: list[str] = []
 
@@ -156,11 +159,10 @@ def play(hero: str, seed: int) -> tuple[str, list[str]]:
             errors.append(f"console: {message.text}")
 
     try:
-        with launched_test(f"{hero}, seed {seed}", "public-web", key=name) as s:
+        with launched_test(title, "public-web", key=name) as s:
             s.page.on("console", note)
             s.page.on("pageerror", lambda error: errors.append(f"page: {error}"))
-            open_test_run(s.page, s.base_url, seed, hero)
-            enter_dungeon(s.page)
+            open_test_run(s.page, s.base_url, hero, place, seed)
             try:
                 play_run(s.page, name, errors)
             finally:
@@ -176,25 +178,27 @@ def play(hero: str, seed: int) -> tuple[str, list[str]]:
                     )
     except Exception as error:
         errors.append(f"stopped: {error}")
-    return numbers, errors
+    return f"{title}: {numbers}", errors
 
 
 def main() -> None:
-    """Play every seed with the class; exits non-zero when any level had trouble."""
+    """Play every seed of the places with the class; exits non-zero when any had trouble."""
     parser = argparse.ArgumentParser(description="Play whole runs of the game")
     parser.add_argument("hero", choices=HEROES)
     parser.add_argument("seeds", nargs="+", type=int, metavar="seed")
+    parser.add_argument("--setting", choices=[*PLACES, "all"], default="crypt")
     args = parser.parse_args()
+    places = PLACES if args.setting == "all" else [args.setting]
     # A seed given twice is one level
-    seeds = list(dict.fromkeys(args.seeds))
+    levels = [(place, seed) for place in places for seed in dict.fromkeys(args.seeds)]
     utf8_stdout()
 
     with ThreadPoolExecutor(WORKERS) as pool:
-        results = list(pool.map(lambda seed: play(args.hero, seed), seeds))
+        results = list(pool.map(lambda level: play(args.hero, *level), levels))
 
     print()
-    for seed, (numbers, errors) in zip(seeds, results, strict=True):
-        print(f"[{'ERROR' if errors else 'OK'}] {args.hero}, seed {seed}: {numbers}")
+    for summary, errors in results:
+        print(f"[{'ERROR' if errors else 'OK'}] {summary}")
         for error in errors:
             print(f"   {error}")
     sys.exit(1 if any(errors for _, errors in results) else 0)
