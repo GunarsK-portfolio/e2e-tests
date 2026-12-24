@@ -12,7 +12,6 @@ from e2e.common.checks import verify_attribute
 from e2e.common.game import (
     HURRY,
     attack,
-    enter_dungeon,
     globe,
     goals,
     open_test_run,
@@ -22,10 +21,6 @@ from e2e.common.game import (
 from e2e.common.harness import launched_test, run_test
 from e2e.common.page import button, press_key
 
-SEED = 1
-# The rooms without a monster
-QUIET = ("entrance", "shrine")
-
 
 def test_game_combat():
     """Test a locked ability, killing monsters for experience, and a potion"""
@@ -34,8 +29,7 @@ def test_game_combat():
 
         # Step 1: The fighter learns his second ability at level 2; until then its key does nothing
         print("1. Pressing a locked ability...")
-        open_test_run(page, s.base_url, SEED, "fighter")
-        enter_dungeon(page)
+        open_test_run(page, s.base_url, "fighter")
         verify_attribute(button(page, "Second Wind, level 2"), "aria-disabled", "true")
         press_key(page, "2")
         print("   [OK] Second Wind is locked")
@@ -43,13 +37,16 @@ def test_game_combat():
         # Step 2: The nearest room with monsters; by then the key would have cost stamina
         print("\n2. Walking up to monsters...")
         rooms = (goal for goal in goals(page) if goal["list"] == "rooms")
-        walk_to(page, next(room for room in rooms if room["name"] not in QUIET), HURRY)
+        walk_to(page, next(room for room in rooms if room["hasMonsters"]), HURRY)
         verify_attribute(globe(page, "Stamina"), "aria-valuetext", "20 / 20")
         print("   [OK] In their room, with all his stamina")
 
-        # Step 3: Holding 1 strikes again and again; fights differ, so he has health for the worst
+        # Step 3: Holding 1 strikes again and again; fights differ, so he has health for the worst,
+        # and a level far from the next one, which would fill it to his own
         print("\n3. Fighting them...")
-        set_run(page, health=1000)
+        set_run(page, level=3, experience=900, health=1000)
+        # They may have bitten him already
+        verify_attribute(globe(page, "Health"), "aria-valuenow", re.compile(r"^\d{3,4}$"))
         attack(page)
         print("   [OK] They fell and brought experience")
 

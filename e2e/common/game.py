@@ -12,50 +12,55 @@ from e2e.common.page import open_page, press_key
 from e2e.common.selectors import GLOBE_BY_NAME
 
 # How the bot walks, and a test that is not about the way
-HURRY = 10
+HURRY = 30
+
+# The places of a run, as its address names them
+PLACES = ("crypt", "castle", "mines", "forest", "city", "swamp")
+
+# The running game, and what there is to do in it: where each goal is and whether it is left
+GAME = """
+  const { game, level, run, fight, heroSystem } = window.__game;
+  const { hero } = heroSystem;
+  const middleOf = (x, y) => ({ x: x + 0.5, y: y + 0.5 });
+  const lists = {
+    objects: {
+      all: level.objects, nameOf: ({ content }) => content, placeOf: ({ x, y }) => middleOf(x, y),
+      isLeft: (it) => fight.canUse(it) && !run.objectsRead.has(it) && !run.shrines.has(it) },
+    rooms: {
+      all: level.rooms, nameOf: ({ role }) => role, placeOf: ({ cx, cy }) => middleOf(cx, cy),
+      isLeft: ({ index }) => !run.roomsFound.has(index) },
+    monsters: {
+      all: fight.monsters, nameOf: ({ kind }) => kind, placeOf: (monster) => monster,
+      isLeft: ({ isAlive }) => isAlive },
+  };
+"""
 
 # What is left to read, to find and to fight, the shortest way first; the lair last, once it is open
-GOALS = """() => {
-  const { level, run, fight, heroSystem } = window.__game;
-  const { hero } = heroSystem;
-  const wayTo = (point) => {
-    hero.stop();
-    hero.goTo(point);
-    return hero.path.length;
-  };
-  const middleOf = (x, y) => ({ x: x + 0.5, y: y + 0.5 });
-  const isInLair = ({ x, y }) =>
-    level.room[Math.floor(y) * level.width + Math.floor(x)] === level.lair.index;
-  const isRead = (object) => run.objectsRead.has(object) || run.shrines.has(object);
-  const all = [
-    ...level.objects.map((object, index) => ({
-      list: 'objects', index, name: object.content, at: middleOf(object.x, object.y),
-      isLeft: object.content && !object.hidden && !isRead(object) })),
-    ...level.rooms.map(({ role, cx, cy }, index) => ({
-      list: 'rooms', index, name: role, at: middleOf(cx, cy),
-      isLeft: !run.roomsFound.has(index) })),
-    ...fight.monsters.map((monster, index) => ({
-      list: 'monsters', index, name: monster.kind, at: monster, isLeft: monster.isAlive })),
-  ];
-  const left = all.filter(({ isLeft, at }) => isLeft && (run.isSealOpen || !isInLair(at)))
-    .map((goal) => ({ ...goal, way: wayTo(goal.at) + (isInLair(goal.at) ? 1000 : 0) }));
+GOALS = f"""() => {{{GAME}""" """
+  const wayTo = (point) => (hero.goTo(point) ? hero.path.length : 0);
+  const roomAt = ({ x, y }) => level.room[Math.floor(y) * level.width + Math.floor(x)];
+  const left = [];
+  for (const [list, { all, nameOf, placeOf, isLeft }] of Object.entries(lists))
+    all.forEach((goal, index) => {
+      const at = placeOf(goal);
+      const isInLair = roomAt(at) === level.lair.index;
+      if (!isLeft(goal) || (isInLair && !run.isSealOpen)) return;
+      const name = nameOf(goal);
+      left.push({ list, index, name, label: `${list} ${index} (${name})`,
+        way: wayTo(at) + (isInLair ? 1000 : 0),
+        hasMonsters: fight.monsters.some((it) => it.isAlive && roomAt(it) === roomAt(at)) });
+    });
   hero.stop();
-  return left.sort((a, b) => a.way - b.way).map(({ list, index, name }) => ({ list, index, name }));
+  return left.sort((a, b) => a.way - b.way);
 }"""
 
 # For a function of { list, index, hurry }: the goal, whether it is reached, how to set off for it,
 # the next step of the game, in a hurry mostly undrawn, and where the hero stands
-TO_GOAL = """
-  const { game, level, run, fight, heroSystem } = window.__game;
-  const { hero } = heroSystem;
-  const goal = (list === 'monsters' ? fight : level)[list]?.[index];
-  const isDone = {
-    objects: () => goal.hidden || run.objectsRead.has(goal) || run.shrines.has(goal),
-    rooms: () => run.roomsFound.has(index),
-    monsters: () => !goal.isAlive,
-  }[list];
-  const setOff = () => list === 'objects' ? heroSystem.goUse(goal)
-    : heroSystem.goTo(list === 'rooms' ? { x: goal.cx + 0.5, y: goal.cy + 0.5 } : goal);
+TO_GOAL = f"{GAME}" """
+  const goal = lists[list]?.all[index];
+  const isDone = goal && (() => !lists[list].isLeft(goal));
+  const setOff = () => list === 'objects'
+    ? heroSystem.goUse(goal) : heroSystem.goTo(lists[list].placeOf(goal));
   const goOn = (step) => step % hurry
     ? window.__game.update(performance.now(), 100) : new Promise(requestAnimationFrame);
   const place = () => `${hero.x.toFixed(1)}, ${hero.y.toFixed(1)}`;
@@ -71,7 +76,7 @@ WALK = f"async ({{ list, index, limit, hurry }}) => {{{TO_GOAL}" """
   return isDone() ? null : place();
 }"""
 
-# An object, a room or a monster: its list, its index there, and its name
+# An object, a room or a monster: its list, index, name, label, and whether its room has monsters
 Goal = dict[str, Any]
 
 
@@ -85,15 +90,19 @@ def globe(page: Page, name: str) -> Locator:
     return page.locator(GLOBE_BY_NAME.format(name=name))
 
 
-def open_test_run(page: Page, base_url: str, seed: int, hero: str = "wizard") -> None:
-    """Open the title card of the level this seed makes, for the 'wizard' or the 'fighter'."""
-    open_page(page, base_url, f"/?seed={seed}&class={hero}")
-
-
-def enter_dungeon(page: Page) -> None:
-    """Press Enter on the title card, live once the art has loaded; the canvas takes the keys."""
+def enter_dungeon(page: Page, place: str) -> None:
+    """Press Enter on a test run's title card, live once the art is in; check the level's place."""
     click_button(page, "Enter")
     verify_focused(dungeon(page))
+    page.wait_for_function("(place) => window.__game.level.setting === place", arg=place)
+
+
+def open_test_run(
+    page: Page, base_url: str, hero: str = "wizard", place: str = "crypt", seed: int = 1
+) -> None:
+    """Enter the level this seed makes in this place, as the 'wizard' or the 'fighter'."""
+    open_page(page, base_url, f"/?seed={seed}&class={hero}&setting={place}")
+    enter_dungeon(page, place)
 
 
 def leave_panel(page: Page) -> None:
@@ -123,8 +132,7 @@ def walk_to(page: Page, goal: Goal, hurry: int = 1) -> None:
     limit = get_config()["timeout"]
     stopped = page.evaluate(WALK, {**goal, "limit": limit, "hurry": hurry})
     if stopped:
-        place = f"{goal['list']} {goal['index']} ({goal['name']})"
-        raise AssertionError(f"{place} not reached, the hero stands at {stopped}")
+        raise AssertionError(f"{goal['label']} not reached, the hero stands at {stopped}")
 
 
 def attack(page: Page) -> None:

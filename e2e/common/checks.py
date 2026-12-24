@@ -1,7 +1,6 @@
 """Retrying checks for E2E tests; a test calls these instead of writing expect()."""
 
 import re
-from collections.abc import Callable, Sequence
 
 from playwright.sync_api import Locator, Page, expect
 
@@ -9,9 +8,6 @@ from e2e.common.page import Scope, button, heading, sidebar_items, wait_for_spin
 from e2e.common.selectors import FIELD_ERROR
 
 TextMatch = str | re.Pattern[str]
-# One match per element, in order
-TextMatches = TextMatch | Sequence[str] | Sequence[re.Pattern[str]]
-UrlMatch = str | re.Pattern[str] | Callable[[str], bool]
 
 # ========================================
 # ELEMENT CHECKS
@@ -41,13 +37,13 @@ def verify_count(locator: Locator, count: int, at_least: bool = False) -> None:
         expect(locator).to_have_count(count)
 
 
-def verify_text(locator: Locator, text: TextMatches) -> None:
+def verify_text(locator: Locator, text: str | list[str]) -> None:
     """Assert the element's whole text (a list checks each match in order)."""
     expect(locator).to_have_text(text)
 
 
-def verify_contains(locator: Locator, text: TextMatches) -> None:
-    """Assert the element's text contains text (a list checks each match in order)."""
+def verify_contains(locator: Locator, text: str) -> None:
+    """Assert the element's text contains text."""
     expect(locator).to_contain_text(text)
 
 
@@ -68,10 +64,7 @@ def verify_in_viewport(locator: Locator) -> None:
 
 def verify_editable(locator: Locator, editable: bool = True) -> None:
     """Assert the input is (or is not) editable."""
-    if editable:
-        expect(locator).to_be_editable()
-    else:
-        expect(locator).not_to_be_editable()
+    expect(locator).to_be_editable(editable=editable)
 
 
 def verify_enabled(locator: Locator) -> None:
@@ -79,9 +72,9 @@ def verify_enabled(locator: Locator) -> None:
     expect(locator).to_be_enabled()
 
 
-def verify_checked(locator: Locator) -> None:
-    """Assert the checkbox or radio is checked."""
-    expect(locator).to_be_checked()
+def verify_checked(locator: Locator, checked: bool = True) -> None:
+    """Assert the checkbox or radio is (or is not) checked."""
+    expect(locator).to_be_checked(checked=checked)
 
 
 def verify_focused(locator: Locator) -> None:
@@ -107,12 +100,9 @@ def verify_text_visible(scope: Scope, text: str) -> None:
     expect(scope.get_by_text(text, exact=True).first).to_be_visible()
 
 
-def verify_url(page: Page, url: UrlMatch) -> None:
-    """Wait until the page sits at url (exact URL, glob, regex or predicate) and settles."""
-    if isinstance(url, str) and "*" not in url:
-        expect(page).to_have_url(url)
-    else:
-        page.wait_for_url(url)
+def verify_url(page: Page, url: TextMatch) -> None:
+    """Wait until the page sits at url (exact URL or regex) and settles."""
+    expect(page).to_have_url(url)
     wait_for_spinner_gone(page)
 
 
