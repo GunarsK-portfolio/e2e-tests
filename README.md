@@ -84,6 +84,7 @@ task test:public:combat           # Game combat
 # The game's bot: whole runs in CI's container, never in CI
 task bot:run -- fighter 1 2 3     # A class and its seeds, in the crypt
 task bot:run -- wizard 1 --setting all # In every place, or one: --setting forest
+task bot:run -- wizard 1 --boss all # That fight alone, or one: --boss creep
 ```
 
 ### Code Quality
