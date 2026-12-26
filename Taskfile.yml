@@ -321,7 +321,7 @@ tasks:
   lint:markdown:
     desc: Lint Markdown files
     cmds:
-      - npx --yes markdownlint-cli2@0.24.2
+      - npx --yes markdownlint-cli2@0.25.0
 
   format:
     desc: Auto-format code with black and isort
@@ -355,4 +355,4 @@ tasks:
     desc: Auto-fix all fixable issues (format, lint:markdown)
     cmds:
       - task: format
-      - npx --yes markdownlint-cli2@0.24.2 --fix
+      - npx --yes markdownlint-cli2@0.25.0 --fix
