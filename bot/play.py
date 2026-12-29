@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
 Plays whole runs of the game, from the entrance to the hoard: the hero reads every object, finds
-every room and fights every monster. Names each place he got stuck at, each fight without an end,
-the loot he could not reach and each error of the page. `task bot:run -- fighter 1 2 --setting all`
+every room and fights every monster. Tells how each boss fought, and names each place he got stuck
+at, each fight without an end, the loot he could not reach and each error of the page.
+`task bot:run -- fighter 1 2 --setting all`
+
+In front of one boss he only fights it. `task bot:run -- fighter 1 2 --boss creep`
 """
 
 import argparse
@@ -17,6 +20,7 @@ from playwright.sync_api import Page
 from e2e.common.checks import verify_absent, verify_visible
 from e2e.common.config import utf8_stdout
 from e2e.common.game import (
+    BOSSES,
     HURRY,
     PLACES,
     TO_GOAL,
@@ -38,9 +42,19 @@ PATIENCE = 15
 
 # Plays on to a goal, or for a second without one: what is awake in sight comes first, then loot.
 # Answers how it ended, with what and where, and keeps the run's numbers in window.__bot
-PLAY = f"async ({{ list, index, label, hurry }}) => {{{TO_GOAL}" """
+PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
   const bot = (window.__bot ??=
-    { full: 0, deaths: 0, topUps: 0, levelAtLair: 0, closest: 7, givenUp: new Set() });
+    { full: 0, deaths: 0, topUps: 0, levelAtLair: 0, met: new Map(), givenUp: new Set() });
+  // Cells from a body to the nearest wall or furniture, up to seven
+  const roomAround = ({ x, y }) => {
+    let least = 7;
+    for (let cx = Math.floor(x) - 7; cx <= x + 7; cx++)
+      for (let cy = Math.floor(y) - 7; cy <= y + 7; cy++)
+        if (!fight.walk(cx, cy))
+          least = Math.min(least, Math.hypot(
+            Math.max(cx - x, 0, x - cx - 1), Math.max(cy - y, 0, y - cy - 1)));
+    return least;
+  };
   const farTo = ({ x, y }) => Math.hypot(x - hero.x, y - hero.y);
   const nearest = (things) => things.sort((a, b) => farTo(a) - farTo(b))[0];
   const answer = (how, what) => ({ how, what, at: place() });
@@ -48,19 +62,21 @@ PLAY = f"async ({{ list, index, label, hurry }}) => {{{TO_GOAL}" """
   const isOver = isDone ?? (() => run.time > start + 1);
   let busy = {};
   let sentTo;
+  let { time, health } = run;
   for (let step = 1; !isOver(); await goOn(step++)) {
+    // How long each boss was awake, what he lost meanwhile, and how near it came to a wall
+    for (const boss of fight.monsters.filter((it) => it.isAwake && bosses.includes(it.kind))) {
+      const met = bot.met.get(boss) ?? { name: boss.name, seconds: 0, lost: 0, closest: Infinity };
+      met.seconds += run.time - time;
+      met.lost += Math.max(0, health - run.health);
+      met.closest = Math.min(met.closest, roomAround(boss));
+      bot.met.set(boss, met);
+    }
+    ({ time, health } = run);
     if (game.isPaused) { bot.deaths++; return answer('died'); }
     if (!fight.isHeroUp) continue;
 
     if (run.roomsFound.has(level.lair.index)) bot.levelAtLair ||= run.level;
-    // From The Monolith to the nearest wall or furniture, in its hall never more than 7 cells
-    const { x, y, isAwake } = fight.lair.keeper;
-    if (isAwake)
-      for (let cx = Math.floor(x) - 7; cx <= x + 7; cx++)
-        for (let cy = Math.floor(y) - 7; cy <= y + 7; cy++)
-          if (!fight.walk(cx, cy))
-            bot.closest = Math.min(bot.closest, Math.hypot(
-              Math.max(cx - x, 0, x - cx - 1), Math.max(cy - y, 0, y - cy - 1)));
     // Each level fills it
     bot.full = Math.max(bot.full, run.health);
     if (run.health < 0.35 * bot.full) heroSystem.act('potion');
@@ -68,6 +84,7 @@ PLAY = f"async ({{ list, index, label, hurry }}) => {{{TO_GOAL}" """
       run.health = Math.round(0.6 * bot.full);
       bot.topUps++;
     }
+    health = run.health;
 
     // One across the water that knows no way to him is for later, unless he can hit it from here
     const foe = nearest(fight.seen.filter((it) => it.isAwake &&
@@ -120,17 +137,25 @@ def finish_reading(page: Page, goal: Goal) -> None:
     leave_panel(page)
 
 
-def play_run(page: Page, name: str, errors: list[str]) -> None:
-    """Play the open level until the hoard is read; adds each trouble to errors."""
+def play_run(page: Page, name: str, errors: list[str], boss: str | None) -> None:
+    """Play the open level until the hoard is read, or until this boss has fallen.
+
+    Adds each trouble to errors.
+    """
     missed: list[str] = []
     waited = 0
     is_over = False
     while not is_over:
-        goal: Goal = next((it for it in goals(page) if it["label"] not in missed), {})
+        left = [it for it in goals(page) if it["label"] not in missed]
+        if boss:
+            left = [it for it in left if it["list"] == "monsters" and it["name"] == boss]
+            if not left:
+                return
+        goal: Goal = next(iter(left), {})
         waited = 0 if goal else waited + 1
         if waited > PATIENCE:
             raise AssertionError("Nothing left to do, and the hoard is not open")
-        end = page.evaluate(PLAY, {**goal, "hurry": HURRY})
+        end = page.evaluate(PLAY, {**goal, "hurry": HURRY, "bosses": BOSSES})
         match end["how"]:
             case "done":
                 pass
@@ -147,10 +172,10 @@ def play_run(page: Page, name: str, errors: list[str]) -> None:
                     missed.append(goal["label"])
 
 
-def play(hero: str, place: str, seed: int) -> tuple[str, list[str]]:
+def play(hero: str, place: str, boss: str | None, seed: int) -> tuple[str, list[str]]:
     """Play one level in its own browser; returns its title and numbers, and what went wrong."""
-    title = f"{hero}, {place}, seed {seed}"
-    name = f"bot_{hero}_{place}_{seed}"
+    title = f"{hero}, {place}, {f'{boss}, ' if boss else ''}seed {seed}"
+    name = f"bot_{hero}_{place}_{f'{boss}_' if boss else ''}{seed}"
     numbers = "not finished"
     errors: list[str] = []
 
@@ -162,19 +187,29 @@ def play(hero: str, place: str, seed: int) -> tuple[str, list[str]]:
         with launched_test(title, "public-web", key=name) as s:
             s.page.on("console", note)
             s.page.on("pageerror", lambda error: errors.append(f"page: {error}"))
-            open_test_run(s.page, s.base_url, hero, place, seed)
+            open_test_run(s.page, s.base_url, hero, place, seed, boss)
             try:
-                play_run(s.page, name, errors)
+                play_run(s.page, name, errors, boss)
             finally:
                 # A page that broke may have none, and why it broke is what counts
                 with suppress(PlaywrightError, KeyError):
                     bot = s.page.evaluate(
-                        "() => ({ ...window.__bot, time: window.__game.run.time })"
+                        "() => ({ ...window.__bot, met: [...window.__bot.met.values()],"
+                        " time: window.__game.run.time, place: window.__game.level.setting })"
+                    )
+                    # The place may be a stand-in for one without this boss
+                    where = (
+                        f"in the {bot['place']}"
+                        if boss
+                        else f"level {bot['levelAtLair']} at the lair"
                     )
                     numbers = (
-                        f"{bot['time']:.0f} s, level {bot['levelAtLair']} at the lair, "
-                        f"{bot['deaths']} deaths, {bot['topUps']} top-ups, "
-                        f"The Monolith {bot['closest']:.2f} cells from a wall"
+                        f"{bot['time']:.0f} s, {where}, "
+                        f"{bot['deaths']} deaths, {bot['topUps']} top-ups"
+                    ) + "".join(
+                        f"; {met['name']} {met['seconds']:.0f} s, {met['lost']:.0f} health, "
+                        f"{met['closest']:.2f} cells from a wall"
+                        for met in bot["met"]
                     )
     except Exception as error:
         errors.append(f"stopped: {error}")
@@ -187,10 +222,13 @@ def main() -> None:
     parser.add_argument("hero", choices=HEROES)
     parser.add_argument("seeds", nargs="+", type=int, metavar="seed")
     parser.add_argument("--setting", choices=[*PLACES, "all"], default="crypt")
+    parser.add_argument("--boss", choices=[*BOSSES, "all"], help="Only fight this one")
     args = parser.parse_args()
     places = PLACES if args.setting == "all" else [args.setting]
+    bosses = BOSSES if args.boss == "all" else [args.boss]
     # A seed given twice is one level
-    levels = [(place, seed) for place in places for seed in dict.fromkeys(args.seeds)]
+    seeds = dict.fromkeys(args.seeds)
+    levels = [(place, boss, seed) for place in places for boss in bosses for seed in seeds]
     utf8_stdout()
 
     with ThreadPoolExecutor(WORKERS) as pool:

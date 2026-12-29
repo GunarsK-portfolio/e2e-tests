@@ -17,6 +17,9 @@ HURRY = 30
 # The places of a run, as its address names them
 PLACES = ("crypt", "castle", "mines", "forest", "city", "swamp")
 
+# The painted miniatures it calls bosses
+BOSSES = ("reviewer", "opinion", "check", "conflict", "creep", "monolith", "angel")
+
 # The running game, and what there is to do in it: where each goal is and whether it is left
 GAME = """
   const { game, level, run, fight, heroSystem } = window.__game;
@@ -98,11 +101,24 @@ def enter_dungeon(page: Page, place: str) -> None:
 
 
 def open_test_run(
-    page: Page, base_url: str, hero: str = "wizard", place: str = "crypt", seed: int = 1
+    page: Page,
+    base_url: str,
+    hero: str = "wizard",
+    place: str = "crypt",
+    seed: int = 1,
+    boss: str | None = None,
 ) -> None:
-    """Enter the level this seed makes in this place, as the 'wizard' or the 'fighter'."""
-    open_page(page, base_url, f"/?seed={seed}&class={hero}&setting={place}")
-    enter_dungeon(page, place)
+    """Enter the level this seed makes in this place, as the 'wizard' or the 'fighter'.
+
+    In front of a boss there is no title card, and the first place that has it stands in for one
+    that has not.
+    """
+    fight = f"&fight={boss}" if boss else ""
+    open_page(page, base_url, f"/?seed={seed}&class={hero}&setting={place}{fight}")
+    if boss:
+        verify_focused(dungeon(page))
+    else:
+        enter_dungeon(page, place)
 
 
 def leave_panel(page: Page) -> None:
