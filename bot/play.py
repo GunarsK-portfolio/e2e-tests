@@ -44,7 +44,8 @@ PATIENCE = 15
 # Answers how it ended, with what and where, and keeps the run's numbers in window.__bot
 PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
   const bot = (window.__bot ??=
-    { full: 0, deaths: 0, topUps: 0, levelAtLair: 0, met: new Map(), givenUp: new Set() });
+    { full: 0, deaths: 0, topUps: 0, levelAtLair: 0, met: new Map(), givenUp: new Set(),
+      lengths: {} });
   // Cells from a body to the nearest wall or furniture, up to seven
   const roomAround = ({ x, y }) => {
     let least = 7;
@@ -57,6 +58,29 @@ PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
   };
   const farTo = ({ x, y }) => Math.hypot(x - hero.x, y - hero.y);
   const nearest = (things) => things.sort((a, b) => farTo(a) - farTo(b))[0];
+  // Round a boss while one of its attacks comes: a fifth of a second after it began, until the part
+  // of its length in which it mostly has struck is over. The first time he can only guess that
+  const evade = () => {
+    const boss = nearest(fight.monsters.filter((it) => it.actor && farTo(it) < 9));
+    const act = boss?.actor.act;
+    if (!act) return false;
+    const { name } = act.attack;
+    if (act.time < 0.2 || act.time > 0.55 * (bot.lengths[name] ?? 2.5)) {
+      bot.lengths[name] = Math.max(act.time, bot.lengths[name] ?? 0);
+      return false;
+    }
+    const far = Math.max(1, farTo(boss));
+    const from = Math.atan2(hero.y - boss.y, hero.x - boss.x);
+    const spots = [1, -1].map((side) => side * (bot.side ??= 1)).flatMap((side) =>
+      [1.6, 1, 0.5].map((cells) => ({ side,
+        x: boss.x + Math.cos(from + (side * cells) / far) * far,
+        y: boss.y + Math.sin(from + (side * cells) / far) * far })));
+    const spot = spots.find(({ x, y }) => fight.walk(Math.floor(x), Math.floor(y)));
+    if (!spot) return false;
+    bot.side = spot.side;
+    heroSystem.goTo(spot);
+    return true;
+  };
   const answer = (how, what) => ({ how, what, at: place() });
   const start = run.time;
   const isOver = isDone ?? (() => run.time > start + 1);
@@ -105,7 +129,8 @@ PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
       return answer(trouble, what === goal ? label : what.kind);
     }
 
-    if (foe) {
+    if (foe && evade()) sentTo = undefined;
+    else if (foe) {
       sentTo = undefined;
       const others = heroSystem.abilities.slice(1)
         .filter((id) => id !== 'step' && fight.isReady(id));
@@ -116,6 +141,10 @@ PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
       sentTo = what;
       if (drop) heroSystem.goUse(drop);
       else if (goal) setOff();
+      // The hoard comes only once he is off its cell
+      else heroSystem.goTo([[2, 0], [0, 2], [-2, 0], [0, -2]]
+        .map(([x, y]) => ({ x: hero.x + x, y: hero.y + y }))
+        .find(({ x, y }) => fight.walk(Math.floor(x), Math.floor(y))) ?? hero);
     }
   }
   // A mimic's chest has nothing to read
