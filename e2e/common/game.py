@@ -18,7 +18,7 @@ HURRY = 30
 PLACES = ("crypt", "castle", "mines", "forest", "city", "swamp")
 
 # The painted miniatures it calls bosses
-BOSSES = ("reviewer", "opinion", "check", "conflict", "creep", "monolith", "angel")
+BOSSES = ("reviewer", "opinion", "check", "conflict", "creep", "monolith", "angel", "dragon")
 
 # The running game, and what there is to do in it: where each goal is and whether it is left
 GAME = """
