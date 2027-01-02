@@ -225,6 +225,7 @@ created, found, edited, found again after a reload, deleted, and gone.
   - The header link, a boss by its link and by its address, an unknown one
   - An animation and the pause, the second photo enlarged
   - "Fight it" starts a run in front of that boss
+  - A beaten one leaves its painted figure, which the next visit still has
 
 - **Contact Form**:
   - An empty form flags every field
@@ -381,13 +382,13 @@ no change.
 | Site Shell | 5 | Skip link, header, theme, phone menu |
 | Projects Page | 4 | List, detail by slug, back link, 404 |
 | Miniatures Gallery | 4 | Themes, theme, miniature, back link |
-| Bosses | 5 | Links, animations, 404, photos, fight |
+| Bosses | 6 | Links, animations, 404, photos, fight, figure |
 | Contact Form | 3 | Validation, length limit, submission |
 | Error Pages | 4 | 404, 403, failed load and retry |
 | Game Title | 5 | Plain version, class and place pickers, start, remembered choices |
 | Game Run | 4 | Signpost, new run in a chosen place, leaving and coming back |
 | Game Combat | 4 | Locked ability, fight, experience, potion |
-| **TOTAL** | **102 steps** | **24 test suites** |
+| **TOTAL** | **103 steps** | **24 test suites** |
 
 ## Notes
 

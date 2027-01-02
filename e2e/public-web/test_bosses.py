@@ -6,6 +6,7 @@ Matches: Bosses.vue (the eight links, facts, Fight it)
          SpriteStage.vue (the animations, Pause and Play)
          PhotoGallery.vue (the second photo, enlarged)
          Play.vue (/?fight=), TargetReadout.vue
+         FigurePanel.vue (a beaten boss's painted figure, kept)
 """
 
 from e2e.common.checks import (
@@ -20,16 +21,30 @@ from e2e.common.checks import (
     verify_visible,
 )
 from e2e.common.forms import click_button
-from e2e.common.game import dungeon, readout
+from e2e.common.game import (
+    PHOTOS,
+    dungeon,
+    leave_panel,
+    open_test_run,
+    readout,
+    set_run,
+    verify_figures,
+    win_figure,
+)
 from e2e.common.harness import launched_test, run_test
 from e2e.common.page import button, current_link, heading, navigation, open_page
-from e2e.common.widgets import confirm_dialog, enlarge_photo, fact, load_failure, photo_thumbs
-
-PHOTOS = 3
+from e2e.common.widgets import (
+    confirm_dialog,
+    enlarge_photo,
+    fact,
+    load_failure,
+    photo_thumbs,
+    wait_for_dialog,
+)
 
 
 def test_bosses():
-    """Test the bosses' links, their animations and photos, and the way into a fight"""
+    """Test the bosses' links, their animations and photos, a fight and what it wins"""
     with launched_test("BOSSES E2E TEST", "public-web") as s:
         page = s.page
 
@@ -81,6 +96,17 @@ def test_bosses():
         verify_focused(dungeon(page))
         verify_contains(readout(page), "The Deadline")
         print("   [OK] The Deadline stands before him")
+
+        # Step 6: A beaten boss leaves its painted figure, and the next visit still has it
+        print("\n6. Winning a figure...")
+        open_test_run(page, s.base_url, boss="creep")
+        set_run(page, health=1000)
+        win_figure(page, "creep")
+        verify_count(photo_thumbs(wait_for_dialog(page, title="Scope Creep")), PHOTOS)
+        leave_panel(page)
+        open_page(page, s.base_url, "/bosses")
+        verify_figures(page, ["creep"])
+        print("   [OK] The figure of Scope Creep is his")
 
 
 if __name__ == "__main__":

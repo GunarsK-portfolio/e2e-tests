@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Plays whole runs of the game, from the entrance to the hoard: the hero reads every object, finds
-every room and fights every monster. Tells how each boss fought, and names each place he got stuck
-at, each fight without an end, the loot he could not reach and each error of the page.
+every room and fights every monster, and picks up each boss's painted figure. Tells how each boss
+fought, and names each place he got stuck at, each fight without an end, the loot he could not
+reach, each beaten boss without a figure and each error of the page.
 `task bot:run -- fighter 1 2 --setting all`
 
 In front of one boss he only fights it. `task bot:run -- fighter 1 2 --boss creep`
@@ -17,11 +18,12 @@ from playwright.sync_api import ConsoleMessage
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
-from e2e.common.checks import verify_absent, verify_visible
+from e2e.common.checks import verify_absent, verify_count, verify_visible
 from e2e.common.config import utf8_stdout
 from e2e.common.game import (
     BOSSES,
     HURRY,
+    PHOTOS,
     PLACES,
     TO_GOAL,
     Goal,
@@ -30,18 +32,23 @@ from e2e.common.game import (
     open_test_run,
 )
 from e2e.common.harness import launched_test
-from e2e.common.page import take_screenshot
+from e2e.common.page import press_key, take_screenshot
 from e2e.common.selectors import SPINNER
-from e2e.common.widgets import load_failure, toasts, topmost_dialog, wait_for_dialog
+from e2e.common.widgets import (
+    load_failure,
+    photo_thumbs,
+    toasts,
+    topmost_dialog,
+    wait_for_dialog,
+)
 
 HEROES = ("wizard", "fighter")
 # Levels played side by side
 WORKERS = 4
-# Seconds of the game he waits for the seal or the hoard before he has nothing left to do
+# Seconds of the game he waits for the seal, the hoard or a figure before he has nothing left to do
 PATIENCE = 15
 
-# Plays on to a goal, or for a second without one: what is awake in sight comes first, then loot.
-# Answers how it ended, with what and where, and keeps the run's numbers in window.__bot
+# Plays on to a goal, or without one for a second and its fight; answers how it ended, and where
 PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
   const bot = (window.__bot ??=
     { full: 0, deaths: 0, topUps: 0, levelAtLair: 0, met: new Map(), givenUp: new Set(),
@@ -58,8 +65,7 @@ PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
   };
   const farTo = ({ x, y }) => Math.hypot(x - hero.x, y - hero.y);
   const nearest = (things) => things.sort((a, b) => farTo(a) - farTo(b))[0];
-  // Round a boss while one of its attacks comes: a fifth of a second after it began, until the part
-  // of its length in which it mostly has struck is over. The first time he can only guess that
+  // Round a boss while its attack comes, for about half its length, which he first has to guess
   const evade = () => {
     const boss = nearest(fight.monsters.filter((it) => it.actor && farTo(it) < 9));
     const act = boss?.actor.act;
@@ -82,8 +88,11 @@ PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
     return true;
   };
   const answer = (how, what) => ({ how, what, at: place() });
+  // One across the water that knows no way to him is for later, unless he can hit it from here
+  const findFoe = () => nearest(fight.seen.filter((it) => it.isAwake &&
+    (fight.ways.next(it, it.radius) || fight.canReach(heroSystem.abilities[0], it))));
   const start = run.time;
-  const isOver = isDone ?? (() => run.time > start + 1);
+  const isOver = isDone ?? (() => run.time > start + 1 && !findFoe());
   let busy = {};
   let sentTo;
   let { time, health } = run;
@@ -97,6 +106,7 @@ PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
       bot.met.set(boss, met);
     }
     ({ time, health } = run);
+    if (game.isPaused && fight.isHeroUp) return answer('won');
     if (game.isPaused) { bot.deaths++; return answer('died'); }
     if (!fight.isHeroUp) continue;
 
@@ -110,12 +120,11 @@ PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
     }
     health = run.health;
 
-    // One across the water that knows no way to him is for later, unless he can hit it from here
-    const foe = nearest(fight.seen.filter((it) => it.isAwake &&
-      (fight.ways.next(it, it.radius) || fight.canReach(heroSystem.abilities[0], it))));
-    // One he set off for he may lose sight of on the way
+    const foe = findFoe();
+    // One he set off for he may lose sight of on the way, and a figure he always goes back for
     const drop = nearest(fight.loot.drops.filter((it) => !bot.givenUp.has(it) &&
-      (it === sentTo || fight.isSeen(it)) && (it.kind !== 'potion' || run.potions < 4)));
+      (it === sentTo || fight.isSeen(it) || bosses.includes(it.kind)) &&
+      (it.kind !== 'potion' || run.potions < 4)));
     // What he is busy with, the trouble if nothing changes, what would change, after how long
     const [what, trouble, state, limit] =
       foe ? [foe, 'stalemate', fight.monsters.reduce((sum, { health }) => sum + health, 0), 20]
@@ -148,7 +157,8 @@ PLAY = f"async ({{ list, index, label, hurry, bosses }}) => {{{TO_GOAL}" """
     }
   }
   // A mimic's chest has nothing to read
-  return answer(list === 'objects' && !goal.hidden ? 'read' : 'done');
+  if (list === 'objects' && !goal.hidden) return answer('read');
+  return answer(game.isPaused && fight.isHeroUp ? 'won' : 'done');
 }"""
 
 
@@ -166,8 +176,20 @@ def finish_reading(page: Page, goal: Goal) -> None:
     leave_panel(page)
 
 
+def wins_missing(page: Page) -> list[str]:
+    """The bosses he has beaten whose figure he has not picked up yet."""
+    missing: list[str] = page.evaluate(
+        # One put down after a stalemate keeps its health, and leaves none
+        "(bosses) => { const { fight, run } = window.__game;"
+        " return bosses.filter((boss) => !run.figures.includes(boss)"
+        " && fight.monsters.some((it) => it.kind === boss && !it.health)) }",
+        BOSSES,
+    )
+    return missing
+
+
 def play_run(page: Page, name: str, errors: list[str], boss: str | None) -> None:
-    """Play the open level until the hoard is read, or until this boss has fallen.
+    """Play the open level until the hoard is read, or until this boss's figure is won.
 
     Adds each trouble to errors.
     """
@@ -178,12 +200,13 @@ def play_run(page: Page, name: str, errors: list[str], boss: str | None) -> None
         left = [it for it in goals(page) if it["label"] not in missed]
         if boss:
             left = [it for it in left if it["list"] == "monsters" and it["name"] == boss]
-            if not left:
+            if not left and not wins_missing(page):
                 return
         goal: Goal = next(iter(left), {})
         waited = 0 if goal else waited + 1
         if waited > PATIENCE:
-            raise AssertionError("Nothing left to do, and the hoard is not open")
+            lacks = f"no figure of {wins_missing(page)}" if boss else "the hoard is not open"
+            raise AssertionError(f"Nothing left to do, and {lacks}")
         end = page.evaluate(PLAY, {**goal, "hurry": HURRY, "bosses": BOSSES})
         match end["how"]:
             case "done":
@@ -191,6 +214,18 @@ def play_run(page: Page, name: str, errors: list[str], boss: str | None) -> None
             case "read":
                 finish_reading(page, goal)
                 is_over = goal["name"] == "contact"
+                if is_over and (missing := wins_missing(page)):
+                    errors.append(f"no figure of {missing}")
+            case "won":
+                panel = topmost_dialog(page)
+                verify_count(photo_thumbs(panel), PHOTOS)
+                shown = panel.element_handle()
+                press_key(page, "Escape")
+                shown.wait_for_element_state("hidden")
+                # Unlike leave_panel, as a second figure's panel may follow at once
+                page.wait_for_function(
+                    "() => !window.__game.game.isPaused || document.querySelector('dialog[open]')"
+                )
             case "died":
                 wait_for_dialog(page, title="You died")
                 leave_panel(page)
@@ -224,7 +259,8 @@ def play(hero: str, place: str, boss: str | None, seed: int) -> tuple[str, list[
                 with suppress(PlaywrightError, KeyError):
                     bot = s.page.evaluate(
                         "() => ({ ...window.__bot, met: [...window.__bot.met.values()],"
-                        " time: window.__game.run.time, place: window.__game.level.setting })"
+                        " time: window.__game.run.time, place: window.__game.level.setting,"
+                        " figures: window.__game.run.figures.length })"
                     )
                     # The place may be a stand-in for one without this boss
                     where = (
@@ -234,7 +270,7 @@ def play(hero: str, place: str, boss: str | None, seed: int) -> tuple[str, list[
                     )
                     numbers = (
                         f"{bot['time']:.0f} s, {where}, "
-                        f"{bot['deaths']} deaths, {bot['topUps']} top-ups"
+                        f"{bot['deaths']} deaths, {bot['topUps']} top-ups, {bot['figures']} figures"
                     ) + "".join(
                         f"; {met['name']} {met['seconds']:.0f} s, {met['lost']:.0f} health, "
                         f"{met['closest']:.2f} cells from a wall"
