@@ -19,6 +19,8 @@ PLACES = ("crypt", "castle", "mines", "forest", "city", "swamp")
 
 # The painted miniatures it calls bosses
 BOSSES = ("reviewer", "opinion", "check", "conflict", "creep", "monolith", "angel", "dragon")
+# Photos of each of them
+PHOTOS = 3
 
 # The running game, and what there is to do in it: where each goal is and whether it is left
 GAME = """
@@ -57,8 +59,7 @@ GOALS = f"""() => {{{GAME}""" """
   return left.sort((a, b) => a.way - b.way);
 }"""
 
-# For a function of { list, index, hurry }: the goal, whether it is reached, how to set off for it,
-# the next step of the game, in a hurry mostly undrawn, and where the hero stands
+# For a function of { list, index, hurry }: the goal, whether it is reached, and the steps there
 TO_GOAL = f"{GAME}" """
   const goal = lists[list]?.all[index];
   const isDone = goal && (() => !lists[list].isLeft(goal));
@@ -122,6 +123,10 @@ def open_test_run(
     open_page(page, base_url, f"/?seed={seed}&class={hero}&setting={place}{fight}")
     if boss:
         verify_focused(dungeon(page))
+        # It joins the fight in the first picture after the start
+        page.wait_for_function(
+            "(boss) => window.__game.fight.monsters.some(({ kind }) => kind === boss)", arg=boss
+        )
     else:
         enter_dungeon(page, place)
 
@@ -164,6 +169,28 @@ def attack(page: Page) -> None:
     verify_attribute(experience, "aria-valuenow", re.compile(rf"^(?!{before}$)"))
     page.wait_for_function("() => !window.__game.fight.monsters.some((m) => m.isAwake)")
     page.keyboard.up("1")
+
+
+def win_figure(page: Page, boss: str) -> None:
+    """Strike down the boss in front of him with one blow, and pick up its painted figure."""
+    page.evaluate(
+        "(boss) => { window.__game.fight.monsters.find(({ kind }) => kind === boss).health = 1 }",
+        boss,
+    )
+    page.keyboard.down("1")
+    figure = page.wait_for_function(
+        "(boss) => window.__game.fight.loot.drops.find(({ kind }) => kind === boss)", arg=boss
+    )
+    page.keyboard.up("1")
+    page.evaluate("(figure) => window.__game.heroSystem.goUse(figure)", figure)
+
+
+def verify_figures(page: Page, bosses: list[str]) -> None:
+    """Assert these are the figures the site remembers he has won."""
+    page.wait_for_function(
+        "(bosses) => String(JSON.parse(localStorage.getItem('game')).figures) === String(bosses)",
+        arg=bosses,
+    )
 
 
 def set_run(page: Page, **values: int) -> None:
