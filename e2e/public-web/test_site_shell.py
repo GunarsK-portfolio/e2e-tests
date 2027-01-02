@@ -35,7 +35,7 @@ from e2e.common.page import (
 )
 from e2e.common.widgets import confirm_dialog, wait_for_dialog
 
-NAV = ["Resume", "Projects", "Miniatures", "Contact", "Play the dungeon"]
+NAV = ["Resume", "Projects", "Miniatures", "Bosses", "Contact", "Play the dungeon"]
 MENU_BUTTON = "Open navigation menu"
 
 
