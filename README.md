@@ -76,6 +76,7 @@ task test:public:shell            # Site shell
 task test:public:projects         # Projects page
 task test:public:contact          # Contact form
 task test:public:gallery          # Miniatures gallery
+task test:public:bosses           # Bosses' pages
 task test:public:errors           # Error pages
 task test:public:title            # Game title card
 task test:public:run              # Game run
@@ -199,7 +200,7 @@ created, found, edited, found again after a reload, deleted, and gone.
   - `/messaging` lands on the 403 page
   - The APIs refuse messaging reads and content writes
 
-### Public-Web Tests (9 suites)
+### Public-Web Tests (10 suites)
 
 - **Resume**:
   - Sections in order, years of experience
@@ -219,6 +220,11 @@ created, found, edited, found again after a reload, deleted, and gone.
 - **Miniatures Gallery**:
   - Themes, a theme's miniatures, a miniature's details
   - The back link
+
+- **Bosses**:
+  - The header link, a boss by its link and by its address, an unknown one
+  - An animation and the pause, the second photo enlarged
+  - "Fight it" starts a run in front of that boss
 
 - **Contact Form**:
   - An empty form flags every field
@@ -375,12 +381,13 @@ no change.
 | Site Shell | 5 | Skip link, header, theme, phone menu |
 | Projects Page | 4 | List, detail by slug, back link, 404 |
 | Miniatures Gallery | 4 | Themes, theme, miniature, back link |
+| Bosses | 5 | Links, animations, 404, photos, fight |
 | Contact Form | 3 | Validation, length limit, submission |
 | Error Pages | 4 | 404, 403, failed load and retry |
 | Game Title | 5 | Plain version, class and place pickers, start, remembered choices |
 | Game Run | 4 | Signpost, new run in a chosen place, leaving and coming back |
 | Game Combat | 4 | Locked ability, fight, experience, potion |
-| **TOTAL** | **97 steps** | **23 test suites** |
+| **TOTAL** | **102 steps** | **24 test suites** |
 
 ## Notes
 

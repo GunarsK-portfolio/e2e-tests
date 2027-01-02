@@ -86,7 +86,7 @@ APP_DIALOG_TITLE = ".app-dialog__head h2"
 TOAST = ".app-toast"
 # LoadState.vue's failure in place of the content; AppToasts.vue's error region is an alert too
 LOAD_FAILURE = '.load-state[role="alert"]'
-# The RouterLink of the open page (SiteLinks.vue)
+# The link of the open page (SiteLinks.vue, Bosses.vue)
 CURRENT_LINK = '[aria-current="page"]'
 # PageHeader.vue's link to the parent page
 BACK_LINK = ".page-header__back"
@@ -99,6 +99,8 @@ DOCUMENT_ROOT = "html"
 # PhotoGallery.vue's main photo button and its thumbnail buttons
 PHOTO_MAIN = ".photo-gallery__main"
 PHOTO_THUMB = ".photo-gallery__thumb"
+# What the game's HUD names at the top (TargetReadout.vue)
+READOUT = ".target-readout"
 # A globe of the game's HUD (ResourceOrb.vue) by its name; a monster's readout has a Health too
 GLOBE_BY_NAME = '.resource-orb[aria-label="{name}"]'
 

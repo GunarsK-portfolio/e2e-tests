@@ -9,7 +9,7 @@ from e2e.common.checks import verify_absent, verify_attribute, verify_focused
 from e2e.common.config import get_config
 from e2e.common.forms import click_button
 from e2e.common.page import open_page, press_key
-from e2e.common.selectors import GLOBE_BY_NAME
+from e2e.common.selectors import GLOBE_BY_NAME, READOUT
 
 # How the bot walks, and a test that is not about the way
 HURRY = 30
@@ -91,6 +91,11 @@ def dungeon(page: Page) -> Locator:
 def globe(page: Page, name: str) -> Locator:
     """The HUD's globe of this name: Health, Mana or Stamina."""
     return page.locator(GLOBE_BY_NAME.format(name=name))
+
+
+def readout(page: Page) -> Locator:
+    """The HUD's readout: what is pointed at, or whom he fights."""
+    return page.locator(READOUT)
 
 
 def enter_dungeon(page: Page, place: str) -> None:

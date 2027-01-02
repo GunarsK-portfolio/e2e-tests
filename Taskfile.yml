@@ -121,6 +121,11 @@ tasks:
     cmds:
       - PYTHONPATH=. python e2e/public-web/test_miniatures_gallery.py
 
+  test:public:bosses:
+    desc: Run bosses' pages test (animations, photos, the way into a fight)
+    cmds:
+      - PYTHONPATH=. python e2e/public-web/test_bosses.py
+
   test:public:errors:
     desc: Run error pages test
     cmds:
@@ -258,6 +263,7 @@ tasks:
       - echo "    task test:public:projects    - Projects page"
       - echo "    task test:public:contact     - Contact form"
       - echo "    task test:public:gallery     - Miniatures gallery"
+      - echo "    task test:public:bosses      - Bosses' pages"
       - echo "    task test:public:errors      - Error pages"
       - echo "    task test:public:title       - Game title card"
       - echo "    task test:public:run         - Game run"
